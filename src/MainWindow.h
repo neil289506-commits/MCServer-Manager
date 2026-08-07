@@ -1,0 +1,55 @@
+#pragma once
+#include <QMainWindow>
+#include <QTabWidget>
+#include <QLineEdit>
+#include "core/ServerDirectoryManager.h"
+#include "core/ServerProcessManager.h"
+#include "network/CurseForgeApi.h"
+#include "ui/SidebarWidget.h"
+#include "ui/DashboardPage.h"
+#include "ui/ConsolePanel.h"
+#include "ui/PropertiesEditorPage.h"
+#include "ui/ContentBrowserPage.h"
+#include "ui/PlayerManagementPage.h"
+#include "ui/BackupManagerPage.h"
+#include "ui/PerformanceMonitorPage.h"
+
+class MainWindow : public QMainWindow
+{
+    Q_OBJECT
+public:
+    explicit MainWindow(QWidget *parent = nullptr);
+
+private slots:
+    void onCreateServerRequested();
+    void onServerSelected(const QString &serverId);
+    void onStartStopToggled(const QString &serverId, bool start);
+    void onPauseResumeToggled(const QString &serverId, bool doPause);
+    void onDeleteServer(const QString &serverId);
+    void onSettingsClicked();
+
+private:
+    void setupUi();
+    void refreshServerList();
+    void refreshCurrentDashboard();
+    void loadCurseForgeApiKey();
+
+    QString m_installRoot;
+    QString m_currentServerId;
+
+    ServerDirectoryManager  *m_dirManager    = nullptr;
+    ServerProcessManager    *m_procManager   = nullptr;
+    CurseForgeApi           *m_curseForgeApi = nullptr;
+
+    SidebarWidget           *m_sidebar       = nullptr;
+    QTabWidget              *m_tabWidget     = nullptr;
+    DashboardPage           *m_dashboard     = nullptr;
+    ConsolePanel            *m_console       = nullptr;
+    PropertiesEditorPage    *m_propsEditor   = nullptr;
+    ContentBrowserPage      *m_modBrowser    = nullptr;
+    ContentBrowserPage      *m_resPack       = nullptr;
+    ContentBrowserPage      *m_datapack      = nullptr;
+    PlayerManagementPage    *m_playerMgmt    = nullptr;
+    BackupManagerPage       *m_backupMgr     = nullptr;
+    PerformanceMonitorPage  *m_perfMonitor   = nullptr;
+};

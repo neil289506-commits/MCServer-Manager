@@ -1,0 +1,20 @@
+<RCC>
+    <qresource prefix="/style">
+        <file alias="style_dark.qss">style_dark.qss</file>
+    </qresource>
+    <qresource prefix="/fonts">
+        <file alias="msjh.ttf">fonts/msjh.ttf</file>
+    </qresource>
+    <qresource prefix="/icons">
+        <file alias="vanilla.png">icons/vanilla.png</file>
+        <file alias="fabric.png">icons/fabric.png</file>
+        <file alias="quilt.png">icons/quilt.png</file>
+        <file alias="forge.png">icons/forge.png</file>
+        <file alias="neoforge.png">icons/neoforge.png</file>
+        <file alias="paper.png">icons/paper.png</file>
+        <file alias="purpur.png">icons/purpur.png</file>
+        <file alias="spigot.png">icons/spigot.png</file>
+        <file alias="bukkit.png">icons/bukkit.png</file>
+        <file alias="unknown.png">icons/unknown.png</file>
+    </qresource>
+</RCC>

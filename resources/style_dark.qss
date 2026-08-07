@@ -1,0 +1,262 @@
+/* MC Server Manager — 深色主題
+   色彩系統：背景層次分明的深灰(#1a1c1e / #232629 / #2c2f33)，
+   主色取 Minecraft 草地綠 (#5B8A3C) 作點綴，避免傳統 Qt 灰暗預設樣式。 */
+
+* {
+    font-family: "Microsoft JhengHei", "Segoe UI", sans-serif;
+    outline: none;
+}
+
+QMainWindow, QWidget {
+    background-color: #1a1c1e;
+    color: #e8e8e8;
+}
+
+/* ---------- Sidebar ---------- */
+#SidebarWidget {
+    background-color: #17181a;
+    border-right: 1px solid #2c2f33;
+}
+
+#SidebarTitle {
+    font-size: 16px;
+    font-weight: 600;
+    color: #ffffff;
+    padding: 4px 0 12px 0;
+}
+
+#ServerList {
+    background: transparent;
+    border: none;
+}
+#ServerList::item {
+    padding: 10px 12px;
+    border-radius: 8px;
+    margin-bottom: 4px;
+}
+#ServerList::item:hover {
+    background-color: #232629;
+}
+#ServerList::item:selected {
+    background-color: #2c3a24;
+    color: #8fd16b;
+}
+
+/* ---------- Dashboard ---------- */
+#DashboardPage {
+    background-color: #1e2023;
+}
+#DashboardTitle {
+    font-size: 22px;
+    font-weight: 700;
+    color: #ffffff;
+}
+#DashboardInfo {
+    font-size: 13px;
+    color: #9aa0a6;
+}
+#StatusBadge {
+    font-size: 13px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 10px;
+    background-color: #33363b;
+    color: #9aa0a6;
+    max-width: 100px;
+}
+#StatusBadge[running="true"] {
+    background-color: #1f3d20;
+    color: #6fdc6f;
+}
+
+/* ---------- Console ---------- */
+#ConsolePanel {
+    background-color: #0e0f10;
+}
+#ConsoleLog {
+    background-color: #0e0f10;
+    color: #d4d4d4;
+    border: none;
+    font-family: "Cascadia Code", "Consolas", monospace;
+    font-size: 12px;
+    padding: 8px;
+}
+#ConsoleInput {
+    background-color: #17181a;
+    border: none;
+    border-top: 1px solid #2c2f33;
+    color: #e8e8e8;
+    padding: 10px 12px;
+    font-family: "Cascadia Code", "Consolas", monospace;
+}
+
+/* ---------- Buttons ---------- */
+QPushButton {
+    background-color: #2c2f33;
+    color: #e8e8e8;
+    border: 1px solid #3a3d42;
+    border-radius: 8px;
+    padding: 8px 16px;
+}
+QPushButton:hover {
+    background-color: #35383d;
+}
+QPushButton:pressed {
+    background-color: #262a2d;
+}
+
+#PrimaryButton {
+    background-color: #5B8A3C;
+    border: none;
+    color: #ffffff;
+    font-weight: 600;
+}
+#PrimaryButton:hover {
+    background-color: #6c9f47;
+}
+#PrimaryButton:pressed {
+    background-color: #4d7532;
+}
+
+/* ---------- Inputs ---------- */
+QLineEdit, QComboBox, QPlainTextEdit {
+    background-color: #232629;
+    border: 1px solid #3a3d42;
+    border-radius: 6px;
+    padding: 6px 10px;
+    color: #e8e8e8;
+    selection-background-color: #5B8A3C;
+}
+QLineEdit:focus, QComboBox:focus {
+    border: 1px solid #5B8A3C;
+}
+
+QComboBox::drop-down {
+    border: none;
+    width: 24px;
+    subcontrol-origin: padding;
+    subcontrol-position: top right;
+}
+QComboBox::down-arrow {
+    image: none;
+    width: 0;
+    height: 0;
+    border-left: 5px solid transparent;
+    border-right: 5px solid transparent;
+    border-top: 6px solid #9aa0a6;
+    margin-right: 6px;
+}
+QComboBox::down-arrow:on {
+    border-top: 6px solid #5B8A3C;
+}
+QComboBox QAbstractItemView {
+    background-color: #232629;
+    color: #e8e8e8;
+    border: 1px solid #3a3d42;
+    selection-background-color: #2c3a24;
+    selection-color: #8fd16b;
+    outline: none;
+}
+
+QCheckBox {
+    spacing: 8px;
+}
+QCheckBox::indicator {
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+    border: 1px solid #3a3d42;
+    background: #232629;
+}
+QCheckBox::indicator:checked {
+    background-color: #5B8A3C;
+    border: 1px solid #5B8A3C;
+}
+
+/* ---------- Splitter ---------- */
+QSplitter::handle {
+    background-color: #2c2f33;
+}
+QSplitter::handle:vertical {
+    height: 2px;
+}
+
+/* ---------- Scrollbars ---------- */
+QScrollBar:vertical {
+    background: transparent;
+    width: 10px;
+}
+QScrollBar::handle:vertical {
+    background: #3a3d42;
+    border-radius: 5px;
+    min-height: 24px;
+}
+QScrollBar::handle:vertical:hover {
+    background: #4a4d52;
+}
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
+    height: 0px;
+}
+
+#PathPreview {
+    color: #7d8590;
+    font-size: 11px;
+    padding-top: 4px;
+}
+
+/* ---------- Tab Widget ---------- */
+QTabWidget::pane {
+    border: 1px solid #2c2f33;
+    background-color: #1e2023;
+}
+QTabBar::tab {
+    background: #17181a;
+    color: #9aa0a6;
+    padding: 8px 18px;
+    border: 1px solid #2c2f33;
+    border-bottom: none;
+    border-top-left-radius: 6px;
+    border-top-right-radius: 6px;
+    margin-right: 2px;
+}
+QTabBar::tab:selected {
+    background: #1e2023;
+    color: #ffffff;
+    border-bottom: 2px solid #5B8A3C;
+}
+QTabBar::tab:hover:!selected {
+    background: #232629;
+    color: #e8e8e8;
+}
+
+/* ---------- Table ---------- */
+QTableWidget {
+    background-color: #1e2023;
+    color: #e8e8e8;
+    gridline-color: #2c2f33;
+    border: 1px solid #2c2f33;
+    border-radius: 4px;
+}
+QTableWidget::item:selected {
+    background-color: #2c3a24;
+    color: #8fd16b;
+}
+QHeaderView::section {
+    background-color: #232629;
+    color: #9aa0a6;
+    padding: 6px;
+    border: none;
+    border-bottom: 1px solid #2c2f33;
+    font-weight: 600;
+}
+QTableWidget::item:alternate {
+    background-color: #232629;
+}
+
+/* ---------- Section Title ---------- */
+#SectionTitle {
+    font-size: 15px;
+    font-weight: 700;
+    color: #ffffff;
+    margin-bottom: 4px;
+}

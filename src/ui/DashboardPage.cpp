@@ -1,0 +1,131 @@
+#include "DashboardPage.h"
+#include "EulaDialog.h"
+#include <QVBoxLayout>
+#include <QHBoxLayout>
+#include <QStyle>
+#include <QGuiApplication>
+#include <QClipboard>
+#include <QNetworkInterface>
+#include <QMessageBox>
+#include <QDesktopServices>
+#include <QUrl>
+
+DashboardPage::DashboardPage(QWidget *parent) : QWidget(parent)
+{
+    setObjectName("DashboardPage");
+    auto *layout = new QVBoxLayout(this);
+    layout->setContentsMargins(24, 24, 24, 24);
+    layout->setSpacing(12);
+
+    m_nameLabel = new QLabel("尚未選擇伺服器", this);
+    m_nameLabel->setObjectName("DashboardTitle");
+    layout->addWidget(m_nameLabel);
+
+    m_infoLabel = new QLabel(this);
+    m_infoLabel->setObjectName("DashboardInfo");
+    layout->addWidget(m_infoLabel);
+
+    m_pathLabel = new QLabel(this);
+    m_pathLabel->setObjectName("PathPreview");
+    m_pathLabel->setWordWrap(true);
+    layout->addWidget(m_pathLabel);
+
+    m_statusLabel = new QLabel(this);
+    m_statusLabel->setObjectName("StatusBadge");
+    layout->addWidget(m_statusLabel);
+
+    // 主按鈕列
+    auto *btnRow = new QHBoxLayout();
+
+    m_startStopBtn = new QPushButton("啟動伺服器", this);
+    m_startStopBtn->setObjectName("PrimaryButton");
+    connect(m_startStopBtn, &QPushButton::clicked, this, [this]() {
+        if (!m_running) {
+            if (!EulaDialog::isEulaAccepted(m_current.rootDir)) {
+                EulaDialog dlg(m_current.rootDir, this);
+                if (dlg.exec() != QDialog::Accepted) return;
+            }
+        }
+        emit startStopToggled(m_current.rootDir, !m_running);
+    });
+
+    m_pauseBtn = new QPushButton("暫停", this);
+    m_pauseBtn->setEnabled(false);
+    connect(m_pauseBtn, &QPushButton::clicked, this, [this]() {
+        emit pauseResumeToggled(m_current.rootDir, !m_paused);
+    });
+
+    m_copyIpBtn = new QPushButton("複製 IP", this);
+    connect(m_copyIpBtn, &QPushButton::clicked, this, [this]() {
+        QString ip = "127.0.0.1";
+        for (const auto &addr : QNetworkInterface::allAddresses())
+            if (addr.protocol() == QAbstractSocket::IPv4Protocol && !addr.isLoopback())
+                { ip = addr.toString(); break; }
+        const QString full = ip + ":" + QString::number(m_current.port);
+        QGuiApplication::clipboard()->setText(full);
+        QMessageBox::information(this, "已複製", "已複製：" + full);
+    });
+
+    m_openFolderBtn = new QPushButton("📁 開啟資料夾", this);
+    connect(m_openFolderBtn, &QPushButton::clicked, this, [this]() {
+        if (!m_current.rootDir.isEmpty())
+            QDesktopServices::openUrl(QUrl::fromLocalFile(m_current.rootDir));
+    });
+
+    btnRow->addWidget(m_startStopBtn);
+    btnRow->addWidget(m_pauseBtn);
+    btnRow->addWidget(m_copyIpBtn);
+    btnRow->addWidget(m_openFolderBtn);
+    btnRow->addStretch();
+
+    // 刪除按鈕放最右側
+    m_deleteBtn = new QPushButton("刪除伺服器", this);
+    m_deleteBtn->setStyleSheet(
+        "QPushButton{background:#8b0000;color:#fff;border-radius:8px;padding:8px 16px;}"
+        "QPushButton:hover{background:#a00000;}");
+    connect(m_deleteBtn, &QPushButton::clicked, this, [this]() {
+        if (m_current.rootDir.isEmpty()) return;
+        if (m_running) {
+            QMessageBox::warning(this, "無法刪除", "請先停止伺服器再刪除。");
+            return;
+        }
+        for (int i = 1; i <= 3; ++i) {
+            const QString msg = i == 1
+                ? QString("確定要刪除伺服器「%1」嗎？\n此操作會永久刪除所有資料，無法復原！").arg(m_current.name)
+                : QString("第 %1 次確認：真的確定要刪除「%2」嗎？").arg(i).arg(m_current.name);
+            if (QMessageBox::warning(this, QString("刪除確認（%1/3）").arg(i),
+                    msg, QMessageBox::Yes | QMessageBox::No) != QMessageBox::Yes)
+                return;
+        }
+        emit deleteServerRequested(m_current.rootDir);
+    });
+    btnRow->addWidget(m_deleteBtn);
+    layout->addLayout(btnRow);
+    layout->addStretch();
+}
+
+void DashboardPage::showServer(const ServerInstance &server, bool isRunning, bool isPaused)
+{
+    m_current  = server;
+    m_running  = isRunning;
+    m_paused   = isPaused;
+
+    m_nameLabel->setText(server.name);
+    m_infoLabel->setText(
+        QString("%1  %2  載入器：%3")
+        .arg(modloaderName(server.loaderType),
+             server.gameVersion,
+             server.loaderVersion.isEmpty() ? "N/A" : server.loaderVersion));
+    m_pathLabel->setText("路徑：" + server.rootDir);
+
+    QString status;
+    if      (!isRunning) status = "○ 已停止";
+    else if (isPaused)   status = "⏸ 已暫停";
+    else                 status = "● 執行中";
+    m_statusLabel->setText(status);
+
+    m_startStopBtn->setText(isRunning ? "停止伺服器" : "啟動伺服器");
+    m_pauseBtn->setEnabled(isRunning);
+    m_pauseBtn->setText(isPaused ? "繼續" : "暫停");
+    m_openFolderBtn->setEnabled(!server.rootDir.isEmpty());
+}
