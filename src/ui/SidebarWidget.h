@@ -19,9 +19,11 @@ signals:
     void createServerClicked();
     void serverSelected(const QString &serverId); // serverId = rootDir
     void settingsClicked();
+    void refreshClicked();
 
 private:
     QListWidget *m_list = nullptr;
     QPushButton *m_createBtn = nullptr;
+    QPushButton *m_refreshBtn = nullptr;
     QPushButton *m_settingsBtn = nullptr;
 };

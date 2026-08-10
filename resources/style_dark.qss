@@ -118,6 +118,11 @@ QPushButton:pressed {
     background-color: #4d7532;
 }
 
+#IconButton {
+    padding: 0px;
+    border-radius: 6px;
+}
+
 /* ---------- Inputs ---------- */
 QLineEdit, QComboBox, QPlainTextEdit {
     background-color: #232629;

@@ -2,9 +2,6 @@
     <qresource prefix="/style">
         <file alias="style_dark.qss">style_dark.qss</file>
     </qresource>
-    <qresource prefix="/fonts">
-        <file alias="msjh.ttf">fonts/msjh.ttf</file>
-    </qresource>
     <qresource prefix="/icons">
         <file alias="vanilla.png">icons/vanilla.png</file>
         <file alias="fabric.png">icons/fabric.png</file>

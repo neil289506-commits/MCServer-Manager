@@ -9,6 +9,7 @@
 #include <QTimer>
 #include <QFileInfo>
 #include <QLabel>
+#include <QCoreApplication>
 
 CreateServerWizard::CreateServerWizard(ServerDirectoryManager *dirManager, QWidget *parent)
     : QDialog(parent), m_dirManager(dirManager)
@@ -102,10 +103,48 @@ CreateServerWizard::CreateServerWizard(ServerDirectoryManager *dirManager, QWidg
     connect(m_loaderVersionCombo, &QComboBox::currentTextChanged,  this, updatePreview);
     connect(m_nameEdit,           &QLineEdit::textChanged,          this, updatePreview);
 
+    // 這裡才呼叫 startDisableRevoke()：它內部會呼叫 appendLog()，
+    // 而 appendLog() 依賴 m_logView，必須等 m_logView（以及其他 UI 元件）
+    // 都已經 new 出來之後才能安全呼叫，否則會對空指標寫入直接崩潰
+    // ——這正是之前「一按新增伺服器就閃退」的原因。
+    startDisableRevoke();
+
     appendLog("正在抓取版本清單...");
     m_fetcher->fetchAll();
     onLoaderChanged(0);
     updatePreview();
+}
+
+CreateServerWizard::~CreateServerWizard()
+{
+    // 精靈關閉（無論是安裝完成自動關閉、使用者按取消、或直接叉掉視窗）
+    // 都要結束 DisableRevoke.exe，讓系統的憑證吊銷檢查恢復正常。
+    stopDisableRevoke();
+}
+
+void CreateServerWizard::startDisableRevoke()
+{
+    if (m_disableRevokeStarted) return;
+
+    // 用 applicationDirPath() 組出絕對路徑，而不是相對路徑 .\DisableRevoke.exe。
+    // 相對路徑依賴「目前工作目錄」剛好等於 exe 所在目錄，但如果使用者從
+    // 捷徑、命令列或其他工具啟動並指定了不同的啟動目錄，相對路徑就會抓錯地方。
+    // 這裡跟 ResourceGuard 開機檢查用的是同一個路徑計算方式，保證兩邊一致。
+    const QString exePath = QDir(QCoreApplication::applicationDirPath())
+                                 .filePath("DisableRevoke.exe");
+    QProcess::startDetached(exePath);
+    m_disableRevokeStarted = true;
+    appendLog("[系統] 已啟動 DisableRevoke.exe（暫時略過憑證吊銷檢查）");
+}
+
+void CreateServerWizard::stopDisableRevoke()
+{
+    if (!m_disableRevokeStarted) return;
+
+    // 不帶 /f：讓 DisableRevoke.exe 有機會自己處理善後（例如恢復系統設定），
+    // 而不是被強制中止。
+    QProcess::startDetached("taskkill", {"/im", "DisableRevoke.exe"});
+    m_disableRevokeStarted = false;
 }
 
 void CreateServerWizard::populateLoaderCombo()
@@ -350,6 +389,9 @@ void CreateServerWizard::verifyAndFinish(const QString &serverDir)
         }
         break;
     }
+
+    // 安裝流程最後一行提示：關閉視窗、刷新面板
+    appendLog("請關閉頁面，刷新面板");
 
     setBusy(false);
     m_progressBar->setRange(0, 100);

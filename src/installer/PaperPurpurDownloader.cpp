@@ -28,7 +28,6 @@ void PaperPurpurDownloader::downloadPaper(const QString &mcVersion, const QStrin
 {
     emit progressMessage(QStringLiteral("正在查詢 Paper %1 的最新 build...").arg(mcVersion));
 
-    // 第一步：取得該遊戲版本目前所有 build，選最後一個（最新）。
     const QUrl buildsUrl(QString("https://api.papermc.io/v2/projects/paper/versions/%1/builds").arg(mcVersion));
     auto *reply = m_nam->get(QNetworkRequest(buildsUrl));
     connect(reply, &QNetworkReply::finished, this, [this, reply, mcVersion, destDir]() {
@@ -81,7 +80,6 @@ void PaperPurpurDownloader::downloadPurpur(const QString &mcVersion, const QStri
 {
     emit progressMessage(QStringLiteral("開始下載 Purpur %1 最新版...").arg(mcVersion));
 
-    // Purpur 的 /latest/download 端點直接回傳 jar 檔案本身（無須先查 build 編號）。
     const QUrl url(QString("https://api.purpurmc.org/v2/purpur/%1/latest/download").arg(mcVersion));
     auto *reply = m_nam->get(QNetworkRequest(url));
     connect(reply, &QNetworkReply::downloadProgress, this,

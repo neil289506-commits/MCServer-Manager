@@ -1,6 +1,8 @@
 #include "SidebarWidget.h"
 #include <QVBoxLayout>
+#include <QHBoxLayout>
 #include <QLabel>
+#include <QStyle>
 
 SidebarWidget::SidebarWidget(QWidget *parent) : QWidget(parent)
 {
@@ -11,9 +13,19 @@ SidebarWidget::SidebarWidget(QWidget *parent) : QWidget(parent)
     layout->setContentsMargins(12, 16, 12, 16);
     layout->setSpacing(12);
 
+    auto *titleRow = new QHBoxLayout();
     auto *title = new QLabel("MC Server Manager", this);
     title->setObjectName("SidebarTitle");
-    layout->addWidget(title);
+    m_refreshBtn = new QPushButton(this);
+    m_refreshBtn->setObjectName("IconButton");
+    m_refreshBtn->setIcon(style()->standardIcon(QStyle::SP_BrowserReload));
+    m_refreshBtn->setFixedSize(28, 28);
+    m_refreshBtn->setToolTip("刷新伺服器清單");
+    m_refreshBtn->setCursor(Qt::PointingHandCursor);
+    connect(m_refreshBtn, &QPushButton::clicked, this, &SidebarWidget::refreshClicked);
+    titleRow->addWidget(title, 1);
+    titleRow->addWidget(m_refreshBtn);
+    layout->addLayout(titleRow);
 
     m_createBtn = new QPushButton("＋ 新增伺服器", this);
     m_createBtn->setObjectName("PrimaryButton");

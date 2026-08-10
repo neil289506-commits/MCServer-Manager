@@ -71,6 +71,7 @@ void MainWindow::setupUi()
     connect(m_sidebar, &SidebarWidget::createServerClicked, this, &MainWindow::onCreateServerRequested);
     connect(m_sidebar, &SidebarWidget::serverSelected,      this, &MainWindow::onServerSelected);
     connect(m_sidebar, &SidebarWidget::settingsClicked,     this, &MainWindow::onSettingsClicked);
+    connect(m_sidebar, &SidebarWidget::refreshClicked,      this, &MainWindow::refreshServerList);
 
     m_dashboard   = new DashboardPage(this);
     m_console     = new ConsolePanel(this);

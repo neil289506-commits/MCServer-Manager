@@ -19,6 +19,8 @@ find_package(QuaZip-Qt6 REQUIRED)   # vcpkg install quazip[qt6]:x64-windows
 # ---------------------------------------------------------------------------
 set(CORE_SOURCES
     src/core/ServerInstance.h
+    src/core/ResourceGuard.h
+    src/core/ResourceGuard.cpp
     src/core/ServerDirectoryManager.h
     src/core/ServerDirectoryManager.cpp
     src/core/JarDetector.h
@@ -114,7 +116,52 @@ target_link_libraries(MCServerManager PRIVATE
 
 set_target_properties(MCServerManager PROPERTIES WIN32_EXECUTABLE TRUE)
 
-install(TARGETS MCServerManager RUNTIME DESTINATION bin)
+# 把專案根目錄的 DisableRevoke.exe 複製到執行檔輸出資料夾（跟 .exe 同層），
+# 因為 CreateServerWizard 是用相對路徑 .\DisableRevoke.exe 呼叫它，
+# 執行期的工作目錄是 MCServerManager.exe 所在的資料夾，不是專案根目錄。
+# 若專案根目錄還沒放這個檔案，這步驟會被跳過並印出提示，不會讓編譯失敗。
+if(EXISTS "${CMAKE_SOURCE_DIR}/DisableRevoke.exe")
+    add_custom_command(TARGET MCServerManager POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${CMAKE_SOURCE_DIR}/DisableRevoke.exe"
+        "$<TARGET_FILE_DIR:MCServerManager>/DisableRevoke.exe"
+        COMMENT "複製 DisableRevoke.exe 到輸出資料夾")
+else()
+    message(WARNING "找不到 ${CMAKE_SOURCE_DIR}/DisableRevoke.exe，"
+                     "請將它放到專案根目錄（跟 CMakeLists.txt 同層）後重新執行 cmake 設定，"
+                     "否則執行期 CreateServerWizard 呼叫 .\\DisableRevoke.exe 會失敗。")
+endif()
+
+# 字型改成外部檔案讀取（不再打包進 Qt 資源系統），ResourceGuard 在開機時
+# 會檢查 <程式目錄>/fonts/msjh.ttf 是否存在且非空，這裡把
+# resources/fonts/msjh.ttf 同步複製過去。跟 DisableRevoke.exe 同樣邏輯：
+# 找不到來源檔案時只警告、不讓編譯失敗，方便你先建置骨架再補資源。
+if(EXISTS "${CMAKE_SOURCE_DIR}/resources/fonts/msjh.ttf")
+    add_custom_command(TARGET MCServerManager POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E make_directory
+        "$<TARGET_FILE_DIR:MCServerManager>/fonts"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${CMAKE_SOURCE_DIR}/resources/fonts/msjh.ttf"
+        "$<TARGET_FILE_DIR:MCServerManager>/fonts/msjh.ttf"
+        COMMENT "複製 msjh.ttf 到輸出資料夾/fonts/")
+else()
+    message(WARNING "找不到 ${CMAKE_SOURCE_DIR}/resources/fonts/msjh.ttf，"
+                     "請放入正式的微軟正黑體檔案（目前若是 0 byte 佔位檔，"
+                     "ResourceGuard 開機檢查一樣會判定為缺失並阻止程式啟動）。")
+endif()
+
+install(TARGETS MCServerManager RUNTIME DESTINATION .)
+
+# 正式安裝（例如 cpack 打包後裝到 C:/Program Files/ServerManager）時，
+# DisableRevoke.exe 和 fonts/msjh.ttf 也要跟著進去，安裝路徑跟
+# MCServerManager.exe 同層 —— 這樣不管使用者裝在哪裡，ResourceGuard
+# 用 applicationDirPath() 檢查都找得到，邏輯與 build/Release/ 開發環境一致。
+install(FILES "${CMAKE_SOURCE_DIR}/DisableRevoke.exe"
+        DESTINATION .
+        OPTIONAL)  # 若打包當下還沒放檔案，不讓 install 失敗，只是裝出來的版本會被 ResourceGuard 擋下
+install(FILES "${CMAKE_SOURCE_DIR}/resources/fonts/msjh.ttf"
+        DESTINATION fonts
+        OPTIONAL)
 
 message(STATUS "==============================================")
 message(STATUS "  MCServerManager ${PROJECT_VERSION}")

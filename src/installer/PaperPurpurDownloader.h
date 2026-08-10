@@ -18,14 +18,11 @@ class PaperPurpurDownloader : public QObject
 public:
     explicit PaperPurpurDownloader(QObject *parent = nullptr);
 
-    // loader 必須是 Paper 或 Purpur；destDir 是伺服器資料夾（由
-    // ServerDirectoryManager::createServerDirectory() 產生的路徑）。
-    // 完成後 downloadFinished 會回傳實際存下的檔名（供寫入 ServerInstance::jarFileName）。
     void download(ModloaderType loader, const QString &mcVersion, const QString &destDir);
 
 signals:
     void progressMessage(const QString &msg);
-    void progressPercent(int percent); // 0-100，-1 = 未知（Purpur 不回傳 Content-Length 時）
+    void progressPercent(int percent);
     void downloadFinished(bool success, const QString &jarFileName, const QString &errorMessage);
 
 private:

@@ -23,12 +23,13 @@ signals:
     void installFinished(bool success, const QString &message);
 
 private slots:
-    void onDownloadProgress(qint64 received, qint64 total);
-    void onDownloadFinished();
     void onProcessOutput();
     void onProcessFinished(int exitCode, QProcess::ExitStatus status);
 
 private:
+    void onDownloadProgress(qint64 received, qint64 total);
+    void onDownloadFinished();
+
     void startDownload(const QUrl &url, const QString &destPath,
                        std::function<void()> onSuccess);
 
@@ -56,8 +57,8 @@ private:
     InstallConfig m_cfg;
     QNetworkAccessManager *m_nam     = nullptr;
     QNetworkReply         *m_reply   = nullptr;
-    QProcess              *m_process = nullptr;
     QFile                 *m_outFile = nullptr;
+    QProcess              *m_process = nullptr;
     bool                   m_cancelled = false;
 
     std::function<void()>     m_downloadCallback;
