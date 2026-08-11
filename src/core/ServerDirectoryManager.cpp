@@ -17,6 +17,9 @@ QString ServerDirectoryManager::createServerDirectory(ModloaderType loader,
                                                         const QString &loaderVersion,
                                                         const QString &gameVersion,
                                                         const QString &serverName,
+                                                        const QString &javaPath,
+                                                        int minMemoryMb,
+                                                        int maxMemoryMb,
                                                         QString *errorOut) const
 {
     if (serverName.trimmed().isEmpty()) {
@@ -44,7 +47,11 @@ QString ServerDirectoryManager::createServerDirectory(ModloaderType loader,
     QDir().mkpath(path + "/mods");
 
     // 儲存伺服器基本設定到 %APPDATA%\ServerManager\servers\<name>.ini
-    saveServerMeta(serverName, loader, loaderVersion, gameVersion, path);
+    // 這裡把使用者在建立精靈選的 Java 路徑和記憶體設定一併寫入，
+    // 之前這裡沒傳，saveServerMeta 內部寫死空字串，導致 .ini 裡
+    // javaPath 永遠是空的 —— 這正是你選的 java.exe 沒被記住的原因。
+    saveServerMeta(serverName, loader, loaderVersion, gameVersion, path,
+                   javaPath, minMemoryMb, maxMemoryMb);
 
     return path;
 }
@@ -53,7 +60,10 @@ void ServerDirectoryManager::saveServerMeta(const QString &serverName,
                                               ModloaderType loader,
                                               const QString &loaderVersion,
                                               const QString &gameVersion,
-                                              const QString &rootDir) const
+                                              const QString &rootDir,
+                                              const QString &javaPath,
+                                              int minMemoryMb,
+                                              int maxMemoryMb) const
 {
     // 伺服器中繼資料存在 %APPDATA%\ServerManager\servers\ 下
     const QString metaDir = m_installRoot + "/servers";
@@ -65,9 +75,9 @@ void ServerDirectoryManager::saveServerMeta(const QString &serverName,
     meta.setValue("loaderVersion", loaderVersion);
     meta.setValue("gameVersion",   gameVersion);
     meta.setValue("rootDir",       rootDir);
-    meta.setValue("javaPath",      "");
-    meta.setValue("minMemoryMb",   1024);
-    meta.setValue("maxMemoryMb",   4096);
+    meta.setValue("javaPath",      javaPath);
+    meta.setValue("minMemoryMb",   minMemoryMb);
+    meta.setValue("maxMemoryMb",   maxMemoryMb);
     meta.sync();
 }
 

@@ -104,7 +104,6 @@ add_executable(MCServerManager WIN32
     ${NETWORK_SOURCES}
     ${UI_SOURCES}
     resources/resources.qrc
-    resources/resources.rc
 )
 
 target_include_directories(MCServerManager PRIVATE src)

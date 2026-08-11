@@ -28,10 +28,13 @@ private slots:
     void onRemoveOp();
     void onSave();
     void refreshLists();
+    void onRefreshOnlinePlayers();       // 主動送出 list 命令
+    void onServerLogLine(const QString &serverId, const QString &line); // 解析 list 輸出
 
 private:
     void setupUi();
     void sendCmd(const QString &cmd);
+    void parseListOutput(const QString &line); // 解析 "There are X of a max of Y players online: a, b, c"
 
     ServerInstance       m_server;
     ServerProcessManager *m_procMgr = nullptr;

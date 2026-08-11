@@ -172,7 +172,29 @@ void ServerProcessManager::restart(const QString &serverId, int gracefulTimeoutM
 void ServerProcessManager::sendCommand(const QString &serverId, const QString &command)
 {
     if (!m_running.contains(serverId)) return;
-    m_running[serverId].process->write(command.toUtf8() + "\n");
+    auto &rs = m_running[serverId];
+
+    // Console 允許使用者手動輸入任意命令，包括直接打 "stop"（不透過
+    // 儀表板的停止按鈕）。如果此時伺服器處於「暫停」狀態（SuspendThread
+    // 凍結了所有執行緒），命令寫進 stdin 緩衝區後行程完全無法處理，
+    // 會卡在那裡永遠不會真正關閉 —— 鎖檔案不會被刪除、儀表板也不會更新。
+    // 這裡跟 stop() 用同一套邏輯：送出任何命令前，若目前是暫停狀態就先
+    // 自動恢復執行緒，確保命令真的能被處理。
+    if (rs.paused) {
+        emit logLine(serverId, "[系統] 偵測到伺服器暫停中，自動恢復以處理命令");
+        resume(serverId);
+    }
+
+    // 使用者手動輸入的 stop 命令，效果等同於呼叫 stop()：
+    // 標記 stopRequested，讓行程正常結束時不會被誤判為 crash，
+    // 且行程結束後既有的 finished handler 會自動刪除 .server.lock
+    // 並發出 stopped 訊號，MainWindow 收到後會刷新儀表板 —— 這段
+    // 邏輯本來就有，不需要額外處理，這裡只要正確標記意圖即可。
+    if (command.trimmed().compare("stop", Qt::CaseInsensitive) == 0) {
+        rs.stopRequested = true;
+    }
+
+    rs.process->write(command.toUtf8() + "\n");
 }
 
 bool ServerProcessManager::isRunning(const QString &serverId) const
@@ -184,6 +206,13 @@ bool ServerProcessManager::isPaused(const QString &serverId) const
 {
     if (!m_running.contains(serverId)) return false;
     return m_running[serverId].paused;
+}
+
+qint64 ServerProcessManager::processId(const QString &serverId) const
+{
+    if (!m_running.contains(serverId)) return 0;
+    QProcess *p = m_running[serverId].process;
+    return p ? p->processId() : 0;
 }
 
 bool ServerProcessManager::isServerLocked(const QString &serverId)

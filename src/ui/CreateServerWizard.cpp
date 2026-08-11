@@ -247,9 +247,13 @@ void CreateServerWizard::onCreateClicked()
 {
     const auto loader = static_cast<ModloaderType>(m_loaderCombo->currentData().toInt());
     QString error;
+    // 建立精靈目前沒有記憶體設定欄位，先用 1024/4096 MB 當預設值
+    // （跟 MainWindow::onStartStopToggled 舊版寫死的預設一致），
+    // 之後若要讓使用者在建立時就自訂記憶體，這裡是要加欄位的地方。
     const QString path = m_dirManager->createServerDirectory(
         loader, m_loaderVersionCombo->currentText(),
-        m_gameVersionCombo->currentText(), m_nameEdit->text(), &error);
+        m_gameVersionCombo->currentText(), m_nameEdit->text(),
+        m_javaPathEdit->text().trimmed(), 1024, 4096, &error);
 
     if (path.isEmpty()) { QMessageBox::warning(this, "建立失敗", error); return; }
 

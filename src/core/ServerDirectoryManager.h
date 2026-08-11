@@ -18,6 +18,9 @@ public:
                                    const QString &loaderVersion,
                                    const QString &gameVersion,
                                    const QString &serverName,
+                                   const QString &javaPath,
+                                   int minMemoryMb,
+                                   int maxMemoryMb,
                                    QString *errorOut = nullptr) const;
 
     QVector<ServerInstance> scanServers();
@@ -28,7 +31,10 @@ public:
                         ModloaderType loader,
                         const QString &loaderVersion,
                         const QString &gameVersion,
-                        const QString &rootDir) const;
+                        const QString &rootDir,
+                        const QString &javaPath = QString(),
+                        int minMemoryMb = 1024,
+                        int maxMemoryMb = 4096) const;
 
 signals:
     void scanFinished(int count);

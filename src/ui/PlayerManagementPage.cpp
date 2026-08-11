@@ -8,6 +8,7 @@
 #include <QJsonDocument>
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QRegularExpression>
 
 PlayerManagementPage::PlayerManagementPage(QWidget *parent) : QWidget(parent)
 {
@@ -17,6 +18,57 @@ PlayerManagementPage::PlayerManagementPage(QWidget *parent) : QWidget(parent)
 void PlayerManagementPage::setProcessManager(ServerProcessManager *pm)
 {
     m_procMgr = pm;
+    if (!m_procMgr) return;
+
+    // 監聽整個 Console 輸出，只要偵測到 list 指令的回應格式
+    // 就解析出目前在線玩家，更新 m_onlineTable。
+    connect(m_procMgr, &ServerProcessManager::logLine,
+            this, &PlayerManagementPage::onServerLogLine);
+}
+
+void PlayerManagementPage::onRefreshOnlinePlayers()
+{
+    if (m_server.rootDir.isEmpty()) return;
+    if (!m_procMgr || !m_procMgr->isRunning(m_server.rootDir)) {
+        QMessageBox::information(this, "提示", "伺服器未執行，無法取得在線玩家清單。");
+        return;
+    }
+    sendCmd("list");
+}
+
+void PlayerManagementPage::onServerLogLine(const QString &serverId, const QString &line)
+{
+    if (serverId != m_server.rootDir) return;
+    parseListOutput(line);
+}
+
+void PlayerManagementPage::parseListOutput(const QString &line)
+{
+    // Vanilla/Paper/Spigot 的 list 指令輸出格式（英文語系伺服器，Minecraft 內建固定用英文）：
+    //   "There are 2 of a max of 20 players online: Steve, Alex"
+    //   "There are 0 of a max of 20 players online: "（無人時冒號後面空白）
+    static const QRegularExpression re(
+        R"(There are (\d+) of a max(?:imum)? of \d+ players online:\s*(.*))");
+    const auto match = re.match(line);
+    if (!match.hasMatch()) return;
+
+    const int count = match.captured(1).toInt();
+    const QString namesRaw = match.captured(2).trimmed();
+
+    m_onlineTable->setRowCount(0);
+    if (count == 0 || namesRaw.isEmpty()) return;
+
+    const auto names = namesRaw.split(",", Qt::SkipEmptyParts);
+    for (const QString &rawName : names) {
+        const QString name = rawName.trimmed();
+        if (name.isEmpty()) continue;
+        const int row = m_onlineTable->rowCount();
+        m_onlineTable->insertRow(row);
+        m_onlineTable->setItem(row, 0, new QTableWidgetItem(name));
+        // Console 的 list 指令不會回傳 UUID，留空；
+        // 若需要 UUID 可另外解析 usercache.json，這裡先滿足「能選到玩家操作」的需求。
+        m_onlineTable->setItem(row, 1, new QTableWidgetItem(""));
+    }
 }
 
 void PlayerManagementPage::sendCmd(const QString &cmd)
@@ -39,9 +91,14 @@ void PlayerManagementPage::setupUi()
     auto *ol = new QVBoxLayout(onlineW);
     ol->setContentsMargins(12,12,12,12); ol->setSpacing(8);
 
-    auto *note = new QLabel("ℹ️ 玩家清單從伺服器 Console 讀取。若清單為空，在 Console 輸入 list 命令更新。");
-    note->setWordWrap(true); note->setStyleSheet("color:#9aa0a6; font-size:11px;");
-    ol->addWidget(note);
+    auto *refreshRow = new QHBoxLayout();
+    auto *note = new QLabel("玩家清單來自伺服器 Console 的 list 指令回應。");
+    note->setStyleSheet("color:#9aa0a6; font-size:11px;");
+    auto *refreshOnlineBtn = new QPushButton("重新整理", onlineW);
+    connect(refreshOnlineBtn, &QPushButton::clicked, this, &PlayerManagementPage::onRefreshOnlinePlayers);
+    refreshRow->addWidget(note, 1);
+    refreshRow->addWidget(refreshOnlineBtn);
+    ol->addLayout(refreshRow);
 
     m_onlineTable = new QTableWidget(0, 2);
     m_onlineTable->setHorizontalHeaderLabels({"玩家名稱", "UUID"});

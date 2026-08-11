@@ -24,6 +24,7 @@ public:
 
     bool isRunning(const QString &serverId) const;
     bool isPaused(const QString &serverId) const;
+    qint64 processId(const QString &serverId) const; // 供效能監控查詢 Java 行程 PID，0 = 未執行
     QStringList runningServerIds() const;
 
     // 不依賴行程，直接讀 lock 檔（供 scanServers 使用）

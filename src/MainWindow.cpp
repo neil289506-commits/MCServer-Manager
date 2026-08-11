@@ -36,18 +36,35 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
         m_tabWidget->setCurrentWidget(m_console);
         // 刷新儀表板讓暫停按鈕變成可按
         if (id == m_currentServerId) refreshCurrentDashboard();
+
+        // 效能監控：拿到剛啟動行程的 PID 和該伺服器設定的 -Xmx 上限，
+        // 讓 RAM 百分比用「相對於分配上限」而不是「相對於系統總記憶體」計算。
+        // 只監控目前選取中的伺服器，切換伺服器時 onServerSelected 會處理重新綁定。
+        if (id == m_currentServerId) {
+            for (const auto &s : m_dirManager->cachedServers()) {
+                if (s.rootDir != id) continue;
+                const qint64 pid = m_procManager->processId(id);
+                if (pid > 0)
+                    m_perfMonitor->startMonitoring(pid, s.maxMemoryMb);
+                break;
+            }
+        }
     });
 
     connect(m_procManager, &ServerProcessManager::javaMissing, this, [this](const QString &id) {
         if (id == m_currentServerId) {
             m_console->appendLine(id, "[警告] 偵測到 java.exe 已消失");
+            m_perfMonitor->stopMonitoring();
             refreshCurrentDashboard();
         }
     });
 
     connect(m_procManager, &ServerProcessManager::stopped, this,
         [this](const QString &id, int) {
-            if (id == m_currentServerId) refreshCurrentDashboard();
+            if (id == m_currentServerId) {
+                m_perfMonitor->stopMonitoring();
+                refreshCurrentDashboard();
+            }
         });
 }
 
@@ -159,6 +176,16 @@ void MainWindow::onServerSelected(const QString &serverId)
         m_modBrowser->setContext(s.gameVersion, loaderStr, s.rootDir);
         m_resPack->setContext(s.gameVersion, loaderStr, s.rootDir);
         m_datapack->setContext(s.gameVersion, loaderStr, s.rootDir);
+
+        // 效能監控頁面只顯示「目前選取中」的伺服器數據。切換伺服器時，
+        // 如果新選的這個正在執行就重新綁定監控目標，否則清空畫面
+        // （避免切走後還繼續顯示上一台伺服器的 CPU/RAM 數字）。
+        if (running) {
+            const qint64 pid = m_procManager->processId(s.rootDir);
+            if (pid > 0) m_perfMonitor->startMonitoring(pid, s.maxMemoryMb);
+        } else {
+            m_perfMonitor->stopMonitoring();
+        }
         break;
     }
 }
@@ -167,11 +194,18 @@ void MainWindow::onStartStopToggled(const QString &serverId, bool start)
 {
     for (const auto &s : m_dirManager->cachedServers()) {
         if (s.rootDir != serverId) continue;
-        if (start)
+        if (start) {
             m_procManager->start(s.rootDir, s.rootDir, s.jarFileName,
                                   s.javaPath, s.minMemoryMb, s.maxMemoryMb);
-        else
+            // 效能監控頁面之前完全沒被啟動過（startMonitoring 從沒被呼叫），
+            // 導致 CPU/RAM 一直顯示 0。這裡在按下啟動後才有 processId 可查，
+            // 實際的 startMonitoring 呼叫放在 started 訊號的 lambda 裡
+            // （因為 QProcess 的 PID 要等行程真的啟動起來才拿得到）。
+            if (s.rootDir == m_currentServerId)
+                m_perfMonitor->stopMonitoring(); // 先重置畫面，避免顯示上一個伺服器殘留的數字
+        } else {
             m_procManager->stop(s.rootDir);
+        }
         break;
     }
 }

@@ -27,4 +27,4 @@ BEGIN
 END
 
 ; 待補：正式 icon 檔案完成後，取消下一行註解並提供 app.ico
-; IDI_ICON1 ICON "app.ico"
+IDI_ICON1 ICON "app.ico"

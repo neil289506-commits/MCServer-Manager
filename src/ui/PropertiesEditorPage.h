@@ -20,7 +20,6 @@ public:
 
 private slots:
     void onSave();
-    void onSearch(const QString &text);
 
 private:
     void buildForm();
@@ -29,7 +28,6 @@ private:
     ServerInstance m_server;
     PropertiesFile m_props;
 
-    QLineEdit   *m_searchBox = nullptr;
     QWidget     *m_formWidget = nullptr;
     QVBoxLayout *m_formLayout = nullptr;
     QPushButton *m_saveBtn    = nullptr;

@@ -38,13 +38,8 @@ PropertiesEditorPage::PropertiesEditorPage(QWidget *parent) : QWidget(parent)
     auto *topRow = new QHBoxLayout();
     auto *title = new QLabel("設定檔（server.properties）", this);
     title->setObjectName("SectionTitle");
-    m_searchBox = new QLineEdit(this);
-    m_searchBox->setPlaceholderText("搜尋設定項目...");
-    m_searchBox->setMaximumWidth(200);
-    connect(m_searchBox, &QLineEdit::textChanged, this, &PropertiesEditorPage::onSearch);
     topRow->addWidget(title);
     topRow->addStretch();
-    topRow->addWidget(m_searchBox);
     outer->addLayout(topRow);
 
     // 捲動區域放所有設定欄位
@@ -94,13 +89,9 @@ void PropertiesEditorPage::loadServer(const ServerInstance &server)
 void PropertiesEditorPage::buildForm()
 {
     clearForm();
-    const QString filter = m_searchBox->text().trimmed().toLower();
 
     for (const auto &entry : m_props.entries()) {
         if (entry.isComment()) continue;
-        if (!filter.isEmpty() && !entry.key.toLower().contains(filter)
-            && !entry.value.toLower().contains(filter))
-            continue;
 
         // 外框行：label + editor
         auto *row = new QWidget(m_formWidget);
@@ -149,11 +140,6 @@ void PropertiesEditorPage::buildForm()
         m_formLayout->insertWidget(pos, row);
         m_formLayout->insertWidget(pos + 1, sep);
     }
-}
-
-void PropertiesEditorPage::onSearch(const QString &)
-{
-    buildForm();
 }
 
 void PropertiesEditorPage::onSave()
