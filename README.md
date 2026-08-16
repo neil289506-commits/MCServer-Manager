@@ -16,6 +16,7 @@ cmake -B build -S . -G "Visual Studio 18 2026" -A x64 `
     -DCMAKE_PREFIX_PATH=<Qt安裝路徑>/6.11.0/msvc2022_64
 cmake --build build --config Release
 ```
+
 ## 模組總覽
 
 ```
@@ -46,3 +47,7 @@ src/
 <安裝根目錄>\server\<載入器類型>\<載入器版本>\<遊戲版本>\<伺服器名稱>\
 例：C:\Users\Neil\Documents\MCServerManager\server\Fabric\0.15.11\1.20.4\我的生存伺服器\
 ```
+
+`ServerDirectoryManager::scanServers()` 會依此路徑結構反推 loader/版本/名稱；
+若路徑資訊不完整（例如手動搬進來的資料夾），會用 `JarDetector` 讀取 jar 內容補齊。
+

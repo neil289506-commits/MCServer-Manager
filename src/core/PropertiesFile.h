@@ -18,6 +18,12 @@ public:
     bool load(const QString &filePath);
     bool save(const QString &filePath) const;
 
+    // 跟 load() 一樣讀檔，但檔案不存在時（伺服器尚未啟動過一次，
+    // Minecraft 還沒自動產生 server.properties）改成載入內建的預設範本，
+    // 讓使用者在第一次啟動前也能先看到、先調整設定，而不是空白頁面。
+    // 回傳值恆為 true（一定會有內容可顯示）。
+    bool loadOrDefault(const QString &filePath);
+
     QString value(const QString &key, const QString &defaultValue = {}) const;
     void setValue(const QString &key, const QString &value);
     void removeKey(const QString &key);

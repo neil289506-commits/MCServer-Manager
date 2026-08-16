@@ -33,6 +33,22 @@ set(CORE_SOURCES
     src/core/BackupManager.cpp
     src/core/PerformanceMonitor.h
     src/core/PerformanceMonitor.cpp
+    src/core/WorldManager.h
+    src/core/WorldManager.cpp
+)
+
+# ---------------------------------------------------------------------------
+# Security（CurseForge API Key 的 RSA+AES 混合加密儲存）
+# ---------------------------------------------------------------------------
+set(SECURITY_SOURCES
+    src/security/RsaCrypto.h
+    src/security/RsaCrypto.cpp
+    src/security/RegistryKeyStore.h
+    src/security/RegistryKeyStore.cpp
+    src/security/KeyPathGenerator.h
+    src/security/KeyPathGenerator.cpp
+    src/security/CurseForgeSecureStorage.h
+    src/security/CurseForgeSecureStorage.cpp
 )
 
 # ---------------------------------------------------------------------------
@@ -84,6 +100,10 @@ set(UI_SOURCES
     src/ui/BackupManagerPage.cpp
     src/ui/PerformanceMonitorPage.h
     src/ui/PerformanceMonitorPage.cpp
+    src/ui/WorldManagementPage.h
+    src/ui/WorldManagementPage.cpp
+    src/ui/BanListPage.h
+    src/ui/BanListPage.cpp
 )
 
 set(APP_SOURCES
@@ -100,17 +120,25 @@ endif()
 add_executable(MCServerManager WIN32
     ${APP_SOURCES}
     ${CORE_SOURCES}
+    ${SECURITY_SOURCES}
     ${INSTALLER_SOURCES}
     ${NETWORK_SOURCES}
     ${UI_SOURCES}
     resources/resources.qrc
 )
 
-target_include_directories(MCServerManager PRIVATE src)
+target_include_directories(MCServerManager PRIVATE
+    src
+    third_party/openssl/include
+)
 
 target_link_libraries(MCServerManager PRIVATE
     Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network Qt6::Concurrent
     QuaZip::QuaZip
+    "${CMAKE_SOURCE_DIR}/third_party/openssl/lib/libssl.lib"
+    "${CMAKE_SOURCE_DIR}/third_party/openssl/lib/libcrypto.lib"
+    ws2_32   # OpenSSL 在 Windows 上依賴 Winsock（BIO socket 相關符號）
+    crypt32  # OpenSSL 在 Windows 上依賴 CryptoAPI（憑證存放區存取）
 )
 
 set_target_properties(MCServerManager PROPERTIES WIN32_EXECUTABLE TRUE)
@@ -149,6 +177,30 @@ else()
                      "ResourceGuard 開機檢查一樣會判定為缺失並阻止程式啟動）。")
 endif()
 
+# RSA\ 底下的三個檔案（openssl.exe、libssl-4-x64.dll、libcrypto-4-x64.dll）
+# 一樣要跟著複製到輸出資料夾，路徑跟 ResourceGuard::check() 檢查的位置
+# 一致（<程式目錄>/RSA/），來源放在專案根目錄的 RSA\ 資料夾。
+if(EXISTS "${CMAKE_SOURCE_DIR}/RSA")
+    add_custom_command(TARGET MCServerManager POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E make_directory
+        "$<TARGET_FILE_DIR:MCServerManager>/RSA"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${CMAKE_SOURCE_DIR}/RSA/openssl.exe"
+        "$<TARGET_FILE_DIR:MCServerManager>/RSA/openssl.exe"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${CMAKE_SOURCE_DIR}/RSA/libssl-4-x64.dll"
+        "$<TARGET_FILE_DIR:MCServerManager>/RSA/libssl-4-x64.dll"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${CMAKE_SOURCE_DIR}/RSA/libcrypto-4-x64.dll"
+        "$<TARGET_FILE_DIR:MCServerManager>/RSA/libcrypto-4-x64.dll"
+        COMMENT "複製 RSA\\ 底下的 OpenSSL 工具檔案到輸出資料夾")
+else()
+    message(WARNING "找不到 ${CMAKE_SOURCE_DIR}/RSA/ 資料夾，"
+                     "請將 openssl.exe、libssl-4-x64.dll、libcrypto-4-x64.dll "
+                     "放到專案根目錄的 RSA\\ 資料夾底下，"
+                     "否則 ResourceGuard 開機檢查會判定這些檔案缺失並阻止程式啟動。")
+endif()
+
 install(TARGETS MCServerManager RUNTIME DESTINATION .)
 
 # 正式安裝（例如 cpack 打包後裝到 C:/Program Files/ServerManager）時，
@@ -160,6 +212,12 @@ install(FILES "${CMAKE_SOURCE_DIR}/DisableRevoke.exe"
         OPTIONAL)  # 若打包當下還沒放檔案，不讓 install 失敗，只是裝出來的版本會被 ResourceGuard 擋下
 install(FILES "${CMAKE_SOURCE_DIR}/resources/fonts/msjh.ttf"
         DESTINATION fonts
+        OPTIONAL)
+install(FILES
+        "${CMAKE_SOURCE_DIR}/RSA/openssl.exe"
+        "${CMAKE_SOURCE_DIR}/RSA/libssl-4-x64.dll"
+        "${CMAKE_SOURCE_DIR}/RSA/libcrypto-4-x64.dll"
+        DESTINATION RSA
         OPTIONAL)
 
 message(STATUS "==============================================")

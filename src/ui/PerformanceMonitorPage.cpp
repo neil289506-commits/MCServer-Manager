@@ -2,6 +2,8 @@
 #include <QVBoxLayout>
 #include <QGridLayout>
 #include <QLabel>
+#include <QShowEvent>
+#include <QHideEvent>
 
 PerformanceMonitorPage::PerformanceMonitorPage(QWidget *parent)
     : QWidget(parent), m_monitor(new PerformanceMonitor(this))
@@ -18,13 +20,9 @@ void PerformanceMonitorPage::setupUi()
     layout->setContentsMargins(12, 12, 12, 12);
     layout->setSpacing(10);
 
-    auto *titleLabel = new QLabel("效能監控");
+    auto *titleLabel = new QLabel("效能監控（整台電腦，同工作管理員數據）");
     titleLabel->setObjectName("SectionTitle");
     layout->addWidget(titleLabel);
-
-    m_notRunningLabel = new QLabel("伺服器未執行，無效能資料可顯示。");
-    m_notRunningLabel->setStyleSheet("color:#9aa0a6;");
-    layout->addWidget(m_notRunningLabel);
 
     auto *gridLayout = new QGridLayout();
     gridLayout->setSpacing(10);
@@ -47,7 +45,7 @@ void PerformanceMonitorPage::setupUi()
     ramTitleLabel->setStyleSheet("font-weight: bold;");
     gridLayout->addWidget(ramTitleLabel, 1, 0);
 
-    m_ramLabel = new QLabel("0 MB / 0 MB（相對於 -Xmx 上限）");
+    m_ramLabel = new QLabel("0 GB / 0 GB");
     gridLayout->addWidget(m_ramLabel, 1, 1);
 
     m_ramBar = new QProgressBar();
@@ -58,57 +56,46 @@ void PerformanceMonitorPage::setupUi()
     m_ramPercentLabel->setAlignment(Qt::AlignRight);
     gridLayout->addWidget(m_ramPercentLabel, 2, 2);
 
-    // 執行緒數
-    auto *threadTitleLabel = new QLabel("執行緒數：");
-    threadTitleLabel->setStyleSheet("font-weight: bold;");
-    gridLayout->addWidget(threadTitleLabel, 3, 0);
+    // 系統行程總數
+    auto *procTitleLabel = new QLabel("系統行程數：");
+    procTitleLabel->setStyleSheet("font-weight: bold;");
+    gridLayout->addWidget(procTitleLabel, 3, 0);
 
-    m_threadLabel = new QLabel("0");
-    gridLayout->addWidget(m_threadLabel, 3, 1);
+    m_processCountLabel = new QLabel("0");
+    gridLayout->addWidget(m_processCountLabel, 3, 1);
 
     layout->addLayout(gridLayout);
     layout->addStretch();
 }
 
-void PerformanceMonitorPage::startMonitoring(qint64 processId, double ramLimitMb)
+void PerformanceMonitorPage::showEvent(QShowEvent *event)
 {
-    m_currentProcessId  = processId;
-    m_currentRamLimitMb = ramLimitMb > 0 ? ramLimitMb : 4096.0;
-    m_notRunningLabel->setVisible(false);
-    m_updateTimer->start(1000); // 每秒更新一次
-
-    // CPU 使用率需要前後兩次取樣才有數字，第一次呼叫先不顯示，
-    // 等 1 秒後 timer 觸發的下一次呼叫才會有正確的 CPU%。
+    QWidget::showEvent(event);
+    // 切到這個頁籤才開始更新，不用的時候不用背景一直輪詢，
+    // 省資源之外也符合「跟工作管理員一樣，看的時候才即時更新」的直覺。
+    m_updateTimer->start(1000);
+    updateMetrics(); // 立刻更新一次，不用等到第一個 timer tick
 }
 
-void PerformanceMonitorPage::stopMonitoring()
+void PerformanceMonitorPage::hideEvent(QHideEvent *event)
 {
+    QWidget::hideEvent(event);
     m_updateTimer->stop();
-    m_currentProcessId = 0;
-    m_notRunningLabel->setVisible(true);
-    m_cpuBar->setValue(0);
-    m_cpuLabel->setText("0.0%");
-    m_ramBar->setValue(0);
-    m_ramPercentLabel->setText("0%");
-    m_ramLabel->setText("0 MB / 0 MB（相對於 -Xmx 上限）");
-    m_threadLabel->setText("0");
 }
 
 void PerformanceMonitorPage::updateMetrics()
 {
-    if (m_currentProcessId == 0) return;
-
-    const auto metrics = m_monitor->getMetrics(m_currentProcessId, m_currentRamLimitMb);
+    const auto metrics = m_monitor->getSystemMetrics();
 
     m_cpuBar->setValue(static_cast<int>(metrics.cpuPercent));
     m_cpuLabel->setText(QString("%1%").arg(QString::number(metrics.cpuPercent, 'f', 1)));
 
-    m_ramLabel->setText(QString("%1 MB / %2 MB（相對於 -Xmx 上限）")
-        .arg(QString::number(metrics.ramUsageMb, 'f', 1),
-             QString::number(metrics.ramLimitMb, 'f', 0)));
+    m_ramLabel->setText(QString("%1 GB / %2 GB")
+        .arg(QString::number(metrics.ramUsedMb / 1024.0, 'f', 1),
+             QString::number(metrics.ramTotalMb / 1024.0, 'f', 1)));
 
     m_ramBar->setValue(static_cast<int>(metrics.ramPercentUsed));
     m_ramPercentLabel->setText(QString("%1%").arg(QString::number(metrics.ramPercentUsed, 'f', 1)));
 
-    m_threadLabel->setText(QString::number(metrics.threadCount));
+    m_processCountLabel->setText(QString::number(metrics.processCount));
 }

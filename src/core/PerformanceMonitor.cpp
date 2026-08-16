@@ -2,8 +2,6 @@
 #include <psapi.h>
 #include <tlhelp32.h>
 
-#include <QHash>
-
 #pragma comment(lib, "psapi.lib")
 
 PerformanceMonitor::PerformanceMonitor(QObject *parent)
@@ -11,7 +9,6 @@ PerformanceMonitor::PerformanceMonitor(QObject *parent)
 {
 }
 
-// 把 FILETIME（100 奈秒為單位）轉成 ULARGE_INTEGER 方便做算術運算
 static ULARGE_INTEGER toULarge(const FILETIME &ft)
 {
     ULARGE_INTEGER v;
@@ -20,83 +17,62 @@ static ULARGE_INTEGER toULarge(const FILETIME &ft)
     return v;
 }
 
-PerformanceMetrics PerformanceMonitor::getMetrics(qint64 processId, double ramLimitMb)
+PerformanceMetrics PerformanceMonitor::getSystemMetrics()
 {
     PerformanceMetrics metrics;
 
-    HANDLE hProcess = OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, FALSE, (DWORD)processId);
-    if (!hProcess) return metrics;
-
-    // ---- 記憶體使用 ----
-    PROCESS_MEMORY_COUNTERS pmc = {0};
-    if (GetProcessMemoryInfo(hProcess, &pmc, sizeof(pmc))) {
-        metrics.ramUsageMb = pmc.WorkingSetSize / (1024.0 * 1024.0);
+    // ---- 全系統記憶體（跟工作管理員「記憶體」欄一致）----
+    MEMORYSTATUSEX memStatus = {0};
+    memStatus.dwLength = sizeof(memStatus);
+    if (GlobalMemoryStatusEx(&memStatus)) {
+        metrics.ramTotalMb     = memStatus.ullTotalPhys / (1024.0 * 1024.0);
+        const double availMb   = memStatus.ullAvailPhys / (1024.0 * 1024.0);
+        metrics.ramUsedMb      = metrics.ramTotalMb - availMb;
+        metrics.ramPercentUsed = static_cast<double>(memStatus.dwMemoryLoad); // Windows 直接提供這個百分比，跟工作管理員同一數字來源
     }
 
-    // 相對於 -Xmx 上限計算百分比，而不是系統總記憶體，
-    // 這樣「已用 / 上限」的比例對使用者才有實際意義。
-    metrics.ramLimitMb = ramLimitMb;
-    if (ramLimitMb > 0.0) {
-        metrics.ramPercentUsed = (100.0 * metrics.ramUsageMb) / ramLimitMb;
-        if (metrics.ramPercentUsed > 100.0) metrics.ramPercentUsed = 100.0; // Working Set 短暫超過 Xmx 時夾住顯示
-    }
+    // ---- 全系統 CPU（跟工作管理員「CPU」欄一致）----
+    // GetSystemTimes 回傳的是「開機以來累積的時間」，要採兩次樣算差值
+    // 才能得到目前這段時間的使用率，原理跟工作管理員內部做法相同：
+    //   CPU% = 1 - (這段時間內的 idle 時間) / (這段時間的總時間)
+    FILETIME idleFt, kernelFt, userFt;
+    if (GetSystemTimes(&idleFt, &kernelFt, &userFt)) {
+        const ULARGE_INTEGER curIdle   = toULarge(idleFt);
+        const ULARGE_INTEGER curKernel = toULarge(kernelFt); // 注意：kernelTime 包含 idleTime
+        const ULARGE_INTEGER curUser   = toULarge(userFt);
 
-    // ---- CPU 使用率 ----
-    // Windows 沒有「單次呼叫就拿到目前 CPU%」的 API，必須採樣兩次取差值：
-    //   CPU% = (這段時間內行程用掉的 CPU 時間) / (這段時間的實際牆鐘時間) / 核心數 * 100
-    // 第一次呼叫（沒有前一筆採樣）沒辦法算差值，回傳 0，從第二次呼叫開始才有數字，
-    // 這是所有效能監控工具（包括工作管理員）的通用做法，不是 bug。
-    FILETIME creationTime, exitTime, kernelTime, userTime;
-    if (GetProcessTimes(hProcess, &creationTime, &exitTime, &kernelTime, &userTime)) {
-        const ULARGE_INTEGER curKernel = toULarge(kernelTime);
-        const ULARGE_INTEGER curUser   = toULarge(userTime);
+        if (m_hasSample) {
+            const ULONGLONG idleDiff   = curIdle.QuadPart   - m_lastIdleTime.QuadPart;
+            const ULONGLONG kernelDiff = curKernel.QuadPart - m_lastKernelTime.QuadPart;
+            const ULONGLONG userDiff   = curUser.QuadPart   - m_lastUserTime.QuadPart;
+            const ULONGLONG totalDiff  = kernelDiff + userDiff; // kernel 已含 idle，所以不用再加 idle
 
-        FILETIME sysNowFt;
-        GetSystemTimeAsFileTime(&sysNowFt);
-        const ULARGE_INTEGER curSampleTime = toULarge(sysNowFt);
-
-        CpuSample &sample = m_cpuSamples[processId];
-        if (sample.hasSample) {
-            const ULONGLONG kernelDiff = curKernel.QuadPart - sample.lastKernelTime.QuadPart;
-            const ULONGLONG userDiff   = curUser.QuadPart   - sample.lastUserTime.QuadPart;
-            const ULONGLONG wallDiff   = curSampleTime.QuadPart - sample.lastSampleTime.QuadPart;
-
-            if (wallDiff > 0) {
-                SYSTEM_INFO sysInfo;
-                GetSystemInfo(&sysInfo);
-                const int coreCount = static_cast<int>(sysInfo.dwNumberOfProcessors) > 0
-                                       ? sysInfo.dwNumberOfProcessors : 1;
-
-                const double cpuTimeDiff = static_cast<double>(kernelDiff + userDiff);
-                metrics.cpuPercent = (cpuTimeDiff / static_cast<double>(wallDiff)) * 100.0 / coreCount;
+            if (totalDiff > 0) {
+                const double busyDiff = static_cast<double>(totalDiff - idleDiff);
+                metrics.cpuPercent = (busyDiff / static_cast<double>(totalDiff)) * 100.0;
                 if (metrics.cpuPercent < 0.0)   metrics.cpuPercent = 0.0;
                 if (metrics.cpuPercent > 100.0) metrics.cpuPercent = 100.0;
             }
         }
 
-        sample.lastKernelTime = curKernel;
-        sample.lastUserTime   = curUser;
-        sample.lastSampleTime = curSampleTime;
-        sample.hasSample      = true;
+        m_lastIdleTime   = curIdle;
+        m_lastKernelTime = curKernel;
+        m_lastUserTime   = curUser;
+        m_hasSample      = true;
     }
 
-    // ---- 執行緒數 ----
-    HANDLE hSnapshot = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+    // ---- 系統行程總數（信息性數據，非必要但工作管理員也會顯示類似資訊）----
+    HANDLE hSnapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
     if (hSnapshot != INVALID_HANDLE_VALUE) {
-        THREADENTRY32 te32 = {0};
-        te32.dwSize = sizeof(THREADENTRY32);
-        if (Thread32First(hSnapshot, &te32)) {
-            int threadCount = 0;
-            do {
-                if (te32.th32OwnerProcessID == (DWORD)processId) {
-                    threadCount++;
-                }
-            } while (Thread32Next(hSnapshot, &te32));
-            metrics.threadCount = threadCount;
+        PROCESSENTRY32 pe32 = {0};
+        pe32.dwSize = sizeof(PROCESSENTRY32);
+        int count = 0;
+        if (Process32First(hSnapshot, &pe32)) {
+            do { ++count; } while (Process32Next(hSnapshot, &pe32));
         }
+        metrics.processCount = count;
         CloseHandle(hSnapshot);
     }
 
-    CloseHandle(hProcess);
     return metrics;
 }

@@ -1,5 +1,6 @@
 #include "MainWindow.h"
 #include "ui/CreateServerWizard.h"
+#include "security/CurseForgeSecureStorage.h"
 #include <QSettings>
 #include <QInputDialog>
 #include <QMessageBox>
@@ -36,42 +37,34 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
         m_tabWidget->setCurrentWidget(m_console);
         // 刷新儀表板讓暫停按鈕變成可按
         if (id == m_currentServerId) refreshCurrentDashboard();
-
-        // 效能監控：拿到剛啟動行程的 PID 和該伺服器設定的 -Xmx 上限，
-        // 讓 RAM 百分比用「相對於分配上限」而不是「相對於系統總記憶體」計算。
-        // 只監控目前選取中的伺服器，切換伺服器時 onServerSelected 會處理重新綁定。
-        if (id == m_currentServerId) {
-            for (const auto &s : m_dirManager->cachedServers()) {
-                if (s.rootDir != id) continue;
-                const qint64 pid = m_procManager->processId(id);
-                if (pid > 0)
-                    m_perfMonitor->startMonitoring(pid, s.maxMemoryMb);
-                break;
-            }
-        }
     });
 
     connect(m_procManager, &ServerProcessManager::javaMissing, this, [this](const QString &id) {
         if (id == m_currentServerId) {
             m_console->appendLine(id, "[警告] 偵測到 java.exe 已消失");
-            m_perfMonitor->stopMonitoring();
             refreshCurrentDashboard();
         }
     });
 
     connect(m_procManager, &ServerProcessManager::stopped, this,
         [this](const QString &id, int) {
-            if (id == m_currentServerId) {
-                m_perfMonitor->stopMonitoring();
-                refreshCurrentDashboard();
-            }
+            if (id == m_currentServerId) refreshCurrentDashboard();
         });
 }
 
 void MainWindow::loadCurseForgeApiKey()
 {
-    QSettings s;
-    const QString key = s.value("curseforge/apiKey").toString();
+    // 改用 CurseForgeSecureStorage：RSA 加密儲存在
+    // %APPDATA%\ServerManager\CurseforgeAPI.inf，而不是明文存在 QSettings。
+    // ensureKeyPairExists() 內部會自動處理首次啟動產生金鑰對的流程。
+    if (!CurseForgeSecureStorage::ensureKeyPairExists()) {
+        QMessageBox::warning(this, "安全模組初始化失敗",
+            "CurseForge API Key 加密模組初始化失敗：\n" + CurseForgeSecureStorage::lastError() +
+            "\n\nCurseForge 相關功能（Mod/資源包/資料包搜尋下載）將無法使用，"
+            "其他功能不受影響。");
+        return;
+    }
+    const QString key = CurseForgeSecureStorage::loadApiKey();
     if (!key.isEmpty()) m_curseForgeApi->setApiKey(key);
 }
 
@@ -107,6 +100,9 @@ void MainWindow::setupUi()
     m_playerMgmt->setProcessManager(m_procManager);
     m_backupMgr   = new BackupManagerPage(this);
     m_perfMonitor = new PerformanceMonitorPage(this);
+    m_worldMgmt   = new WorldManagementPage(this);
+    m_banList     = new BanListPage(this);
+    m_banList->setProcessManager(m_procManager);
 
     connect(m_dashboard, &DashboardPage::startStopToggled,     this, &MainWindow::onStartStopToggled);
     connect(m_dashboard, &DashboardPage::pauseResumeToggled,   this, &MainWindow::onPauseResumeToggled);
@@ -124,7 +120,9 @@ void MainWindow::setupUi()
     m_tabWidget->addTab(m_modBrowser,  "Mod");
     m_tabWidget->addTab(m_resPack,     "資源包");
     m_tabWidget->addTab(m_datapack,    "資料包");
+    m_tabWidget->addTab(m_worldMgmt,   "世界");
     m_tabWidget->addTab(m_playerMgmt,  "玩家");
+    m_tabWidget->addTab(m_banList,     "封鎖");
     m_tabWidget->addTab(m_backupMgr,   "備份");
     m_tabWidget->addTab(m_perfMonitor, "效能");
 
@@ -172,20 +170,12 @@ void MainWindow::onServerSelected(const QString &serverId)
         m_propsEditor->loadServer(s);
         m_playerMgmt->loadServer(s);
         m_backupMgr->loadServer(s);
+        m_worldMgmt->loadServer(s);
+        m_banList->loadServer(s);
         const QString loaderStr = modloaderName(s.loaderType).toLower();
         m_modBrowser->setContext(s.gameVersion, loaderStr, s.rootDir);
         m_resPack->setContext(s.gameVersion, loaderStr, s.rootDir);
         m_datapack->setContext(s.gameVersion, loaderStr, s.rootDir);
-
-        // 效能監控頁面只顯示「目前選取中」的伺服器數據。切換伺服器時，
-        // 如果新選的這個正在執行就重新綁定監控目標，否則清空畫面
-        // （避免切走後還繼續顯示上一台伺服器的 CPU/RAM 數字）。
-        if (running) {
-            const qint64 pid = m_procManager->processId(s.rootDir);
-            if (pid > 0) m_perfMonitor->startMonitoring(pid, s.maxMemoryMb);
-        } else {
-            m_perfMonitor->stopMonitoring();
-        }
         break;
     }
 }
@@ -194,18 +184,11 @@ void MainWindow::onStartStopToggled(const QString &serverId, bool start)
 {
     for (const auto &s : m_dirManager->cachedServers()) {
         if (s.rootDir != serverId) continue;
-        if (start) {
+        if (start)
             m_procManager->start(s.rootDir, s.rootDir, s.jarFileName,
                                   s.javaPath, s.minMemoryMb, s.maxMemoryMb);
-            // 效能監控頁面之前完全沒被啟動過（startMonitoring 從沒被呼叫），
-            // 導致 CPU/RAM 一直顯示 0。這裡在按下啟動後才有 processId 可查，
-            // 實際的 startMonitoring 呼叫放在 started 訊號的 lambda 裡
-            // （因為 QProcess 的 PID 要等行程真的啟動起來才拿得到）。
-            if (s.rootDir == m_currentServerId)
-                m_perfMonitor->stopMonitoring(); // 先重置畫面，避免顯示上一個伺服器殘留的數字
-        } else {
+        else
             m_procManager->stop(s.rootDir);
-        }
         break;
     }
 }
@@ -238,18 +221,26 @@ void MainWindow::onDeleteServer(const QString &serverId)
 
 void MainWindow::onSettingsClicked()
 {
-    QSettings s;
-    const QString cur = s.value("curseforge/apiKey").toString();
+    const QString cur = CurseForgeSecureStorage::loadApiKey();
     bool ok = false;
     const QString key = QInputDialog::getText(this, "CurseForge API Key",
-        "請貼上 API Key（留空 = 清除）：", QLineEdit::Password, cur, &ok);
+        "請貼上 API Key（留空 = 清除）：\n\n"
+        "（此金鑰會用 RSA-2048 + AES-256-GCM 混合加密後儲存，"
+        "不會以明文形式存在磁碟上）",
+        QLineEdit::Password, cur, &ok);
     if (!ok) return;
-    s.setValue("curseforge/apiKey", key);
+
+    if (!CurseForgeSecureStorage::saveApiKey(key)) {
+        QMessageBox::warning(this, "儲存失敗",
+            "無法儲存 API Key：\n" + CurseForgeSecureStorage::lastError());
+        return;
+    }
+
     m_curseForgeApi->setApiKey(key);
     // 同步更新所有內容頁
     m_modBrowser->setCurseForgeApi(m_curseForgeApi);
     m_resPack->setCurseForgeApi(m_curseForgeApi);
     m_datapack->setCurseForgeApi(m_curseForgeApi);
     QMessageBox::information(this, "已儲存",
-        key.isEmpty() ? "已清除 API Key。" : "API Key 已儲存。");
+        key.isEmpty() ? "已清除 API Key。" : "API Key 已加密儲存。");
 }

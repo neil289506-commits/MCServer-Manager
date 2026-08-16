@@ -5,15 +5,17 @@
 #include <QTimer>
 #include "../core/PerformanceMonitor.h"
 
+// 顯示整台電腦的效能（CPU/RAM），跟工作管理員數字一致。
+// 不依賴特定伺服器行程是否執行中，開啟頁籤就會持續更新。
 class PerformanceMonitorPage : public QWidget
 {
     Q_OBJECT
 public:
     explicit PerformanceMonitorPage(QWidget *parent = nullptr);
 
-    // ramLimitMb 傳入該伺服器啟動時的 -Xmx 設定，讓 RAM 百分比有正確基準
-    void startMonitoring(qint64 processId, double ramLimitMb);
-    void stopMonitoring();
+protected:
+    void showEvent(QShowEvent *event) override;
+    void hideEvent(QHideEvent *event) override;
 
 private slots:
     void updateMetrics();
@@ -23,8 +25,6 @@ private:
 
     PerformanceMonitor *m_monitor;
     QTimer *m_updateTimer;
-    qint64 m_currentProcessId = 0;
-    double m_currentRamLimitMb = 4096.0;
 
     QLabel *m_cpuLabel;
     QProgressBar *m_cpuBar;
@@ -33,6 +33,5 @@ private:
     QProgressBar *m_ramBar;
     QLabel *m_ramPercentLabel;
 
-    QLabel *m_threadLabel;
-    QLabel *m_notRunningLabel;
+    QLabel *m_processCountLabel;
 };

@@ -13,6 +13,8 @@
 #include "ui/PlayerManagementPage.h"
 #include "ui/BackupManagerPage.h"
 #include "ui/PerformanceMonitorPage.h"
+#include "ui/WorldManagementPage.h"
+#include "ui/BanListPage.h"
 
 class MainWindow : public QMainWindow
 {
@@ -52,4 +54,6 @@ private:
     PlayerManagementPage    *m_playerMgmt    = nullptr;
     BackupManagerPage       *m_backupMgr     = nullptr;
     PerformanceMonitorPage  *m_perfMonitor   = nullptr;
+    WorldManagementPage     *m_worldMgmt     = nullptr;
+    BanListPage             *m_banList       = nullptr;
 };

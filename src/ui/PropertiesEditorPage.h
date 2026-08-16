@@ -24,6 +24,7 @@ private slots:
 private:
     void buildForm();
     void clearForm();
+    static QString translateKey(const QString &key); // 英文 key 轉中文說明
 
     ServerInstance m_server;
     PropertiesFile m_props;

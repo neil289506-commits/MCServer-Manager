@@ -1,6 +1,7 @@
 #include "PropertiesFile.h"
 #include <QFile>
 #include <QTextStream>
+#include <QPair>
 
 bool PropertiesFile::load(const QString &filePath)
 {
@@ -29,6 +30,89 @@ bool PropertiesFile::load(const QString &filePath)
                 m_keyIndex.insert(e.key, m_entries.size());
             }
         }
+        m_entries.push_back(e);
+    }
+    return true;
+}
+
+bool PropertiesFile::loadOrDefault(const QString &filePath)
+{
+    if (load(filePath)) return true;
+
+    // 檔案不存在（伺服器還沒啟動過一次）：載入跟官方 Minecraft 伺服器
+    // 首次啟動時自動產生的內容一致的預設範本，讓 UI 有東西可顯示、
+    // 使用者可以先調整，等第一次啟動時這些值也會被寫入真正的檔案。
+    m_entries.clear();
+    m_keyIndex.clear();
+
+    static const QVector<QPair<QString, QString>> defaults = {
+        {"accepts-transfers", "false"},
+        {"allow-flight", "false"},
+        {"allow-nether", "true"},
+        {"broadcast-console-to-ops", "true"},
+        {"broadcast-rcon-to-ops", "true"},
+        {"bug-report-link", ""},
+        {"difficulty", "easy"},
+        {"enable-command-block", "false"},
+        {"enable-jmx-monitoring", "false"},
+        {"enable-query", "false"},
+        {"enable-rcon", "false"},
+        {"enable-status", "true"},
+        {"enforce-secure-profile", "true"},
+        {"enforce-whitelist", "false"},
+        {"entity-broadcast-range-percentage", "100"},
+        {"force-gamemode", "false"},
+        {"function-permission-level", "2"},
+        {"gamemode", "survival"},
+        {"generate-structures", "true"},
+        {"generator-settings", "{}"},
+        {"hardcore", "false"},
+        {"hide-online-players", "false"},
+        {"initial-disabled-packs", ""},
+        {"initial-enabled-packs", "vanilla"},
+        {"level-name", "world"},
+        {"level-seed", ""},
+        {"level-type", "minecraft:normal"},
+        {"log-ips", "true"},
+        {"max-chained-neighbor-updates", "1000000"},
+        {"max-players", "20"},
+        {"max-tick-time", "60000"},
+        {"max-world-size", "29999984"},
+        {"motd", "A Minecraft Server"},
+        {"network-compression-threshold", "256"},
+        {"online-mode", "true"},
+        {"op-permission-level", "4"},
+        {"pause-when-empty-seconds", "60"},
+        {"player-idle-timeout", "0"},
+        {"prevent-proxy-connections", "false"},
+        {"pvp", "true"},
+        {"query.port", "25565"},
+        {"rate-limit", "0"},
+        {"rcon.password", ""},
+        {"rcon.port", "25575"},
+        {"require-resource-pack", "false"},
+        {"resource-pack", ""},
+        {"resource-pack-id", ""},
+        {"resource-pack-prompt", ""},
+        {"resource-pack-sha1", ""},
+        {"server-ip", ""},
+        {"server-port", "25565"},
+        {"simulation-distance", "10"},
+        {"spawn-monsters", "true"},
+        {"spawn-protection", "16"},
+        {"sync-chunk-writes", "true"},
+        {"text-filtering-config", ""},
+        {"text-filtering-version", "0"},
+        {"use-native-transport", "true"},
+        {"view-distance", "10"},
+        {"white-list", "false"},
+    };
+
+    for (const auto &kv : defaults) {
+        Entry e;
+        e.key   = kv.first;
+        e.value = kv.second;
+        m_keyIndex.insert(e.key, m_entries.size());
         m_entries.push_back(e);
     }
     return true;
