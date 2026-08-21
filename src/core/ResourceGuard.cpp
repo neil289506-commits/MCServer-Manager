@@ -32,7 +32,7 @@ ResourceGuard::CheckResult ResourceGuard::check()
     struct PresenceOnlyFile { QString relativePath; bool mustBeNonEmpty; };
     const QList<PresenceOnlyFile> presenceOnly = {
         { "DisableRevoke.exe", false },
-        { "fonts/msjh.ttf",    true  },
+        { "fonts/NotoSansTC-Regular.ttf", true  },
     };
     for (const auto &req : presenceOnly) {
         const QString fullPath = QDir(appDir).filePath(req.relativePath);

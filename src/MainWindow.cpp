@@ -11,12 +11,43 @@
 #include <QStandardPaths>
 #include <QDir>
 #include <QFile>
+#include <QCloseEvent>
+#include <QGraphicsOpacityEffect>
+#include <QPropertyAnimation>
 
 static QString appDataRoot()
 {
     const QString base = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
     QDir().mkpath(base);
     return base;
+}
+
+void MainWindow::closeEvent(QCloseEvent *event)
+{
+    // 只要還有任何伺服器在執行中就拒絕關閉：直接關掉管理程式會讓
+    // Java 行程變成沒人管的孤兒行程，玩家連線也會無預警斷線。
+    const QStringList runningIds = m_procManager->runningServerIds();
+    if (!runningIds.isEmpty()) {
+        QStringList displayNames;
+        for (const QString &id : runningIds) {
+            QString label = id;
+            for (const auto &s : m_dirManager->cachedServers()) {
+                if (s.rootDir == id) { label = s.name; break; }
+            }
+            displayNames << label;
+        }
+
+        QMessageBox::warning(this, "無法關閉",
+            QString("還有 %1 個伺服器正在執行中：\n\n%2\n\n"
+                    "請先到主控台將這些伺服器關閉，再退出 MC Server Manager。")
+                .arg(runningIds.size())
+                .arg(displayNames.join("\n")));
+
+        event->ignore();
+        return;
+    }
+
+    event->accept();
 }
 
 MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
@@ -129,6 +160,27 @@ void MainWindow::setupUi()
     rootLayout->addWidget(m_sidebar,   0);
     rootLayout->addWidget(m_tabWidget, 1);
     setCentralWidget(central);
+
+    // 分頁切換動畫：每次切到新分頁時淡入，取代原本直接「跳」過去的
+    // 生硬感。用 QGraphicsOpacityEffect + QPropertyAnimation，
+    // 不用整個換成 QStackedWidget，改動範圍最小。
+    connect(m_tabWidget, &QTabWidget::currentChanged, this, [this](int index) {
+        QWidget *page = m_tabWidget->widget(index);
+        if (!page) return;
+        auto *effect = new QGraphicsOpacityEffect(page);
+        page->setGraphicsEffect(effect);
+        auto *fadeIn = new QPropertyAnimation(effect, "opacity", page);
+        fadeIn->setDuration(180);
+        fadeIn->setStartValue(0.0);
+        fadeIn->setEndValue(1.0);
+        fadeIn->setEasingCurve(QEasingCurve::OutCubic);
+        // 動畫結束後移除特效，避免長期掛著 QGraphicsOpacityEffect
+        // 影響該分頁內部元件自己的重繪效能。
+        connect(fadeIn, &QPropertyAnimation::finished, page, [page]() {
+            page->setGraphicsEffect(nullptr);
+        });
+        fadeIn->start(QAbstractAnimation::DeleteWhenStopped);
+    });
 }
 
 void MainWindow::refreshServerList()

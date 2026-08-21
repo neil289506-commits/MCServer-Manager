@@ -1,5 +1,6 @@
 #include "RsaCrypto.h"
-#include <QIODevice>
+#include <QIODevice> 
+#include <QFile>   
 #include <openssl/evp.h>
 #include <openssl/pem.h>
 #include <openssl/bio.h>

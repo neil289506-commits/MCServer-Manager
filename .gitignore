@@ -4,4 +4,3 @@ out/
 .vs/
 vcpkg_installed/
 CMakeUserPresets.json
-DisableRevoke.exe

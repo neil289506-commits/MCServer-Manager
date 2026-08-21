@@ -16,11 +16,18 @@
 #include "ui/WorldManagementPage.h"
 #include "ui/BanListPage.h"
 
+class QCloseEvent;
+
 class MainWindow : public QMainWindow
 {
     Q_OBJECT
 public:
     explicit MainWindow(QWidget *parent = nullptr);
+
+protected:
+    // 關閉主視窗前檢查是否還有伺服器在執行中；有的話拒絕關閉並提示使用者，
+    // 避免使用者手滑關掉管理程式導致伺服器行程變成孤兒行程、玩家連線中斷。
+    void closeEvent(QCloseEvent *event) override;
 
 private slots:
     void onCreateServerRequested();
