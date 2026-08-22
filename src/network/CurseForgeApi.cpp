@@ -115,6 +115,70 @@ void CurseForgeApi::searchMods(const QString &query,
     });
 }
 
+void CurseForgeApi::fetchModFiles(qint64 modId, const QString &gameVersion, int modLoaderType)
+{
+    if (!hasApiKey()) {
+        emit errorOccurred("尚未設定 CurseForge API Key，請至左側「⚙ 設定」輸入。");
+        return;
+    }
+    if (modId <= 0) {
+        emit errorOccurred("無效的 modId");
+        return;
+    }
+
+    // 官方文件：GET /v1/mods/{modId}/files，gameVersion / modLoaderType
+    // 皆為選填的 query 參數，用來過濾出「跟目前伺服器版本＋載入器相容」
+    // 的檔案，不然清單會混進一堆裝不上去的舊版本檔案。
+    QUrl url(QString("https://api.curseforge.com/v1/mods/%1/files").arg(modId));
+    QUrlQuery q;
+    if (!gameVersion.isEmpty())
+        q.addQueryItem("gameVersion", gameVersion);
+    if (modLoaderType > 0)
+        q.addQueryItem("modLoaderType", QString::number(modLoaderType));
+    if (!q.isEmpty())
+        url.setQuery(q);
+
+    auto *reply = m_nam->get(buildRequest(url, m_apiKey));
+    connect(reply, &QNetworkReply::finished, this, [this, reply, modId]() {
+        reply->deleteLater();
+        const QByteArray body = reply->readAll();
+
+        if (reply->error() != QNetworkReply::NoError) {
+            emit errorOccurred(extractErrorMessage(reply, body));
+            return;
+        }
+
+        const auto doc = QJsonDocument::fromJson(body);
+        if (!doc.isObject()) {
+            emit errorOccurred("CurseForge 回應格式異常（非合法 JSON）");
+            return;
+        }
+
+        QVector<CurseForgeFileInfo> files;
+        for (const auto &v : doc.object().value("data").toArray()) {
+            const auto obj = v.toObject();
+            CurseForgeFileInfo f;
+            f.fileId      = obj.value("id").toVariant().toLongLong();
+            f.displayName = obj.value("displayName").toString();
+            f.fileDate    = obj.value("fileDate").toString();
+            f.fileLength  = obj.value("fileLength").toVariant().toLongLong();
+            files.push_back(f);
+        }
+
+        if (files.isEmpty()) {
+            emit errorOccurred("這個模組沒有符合目前遊戲版本／載入器的檔案，請確認版本篩選條件。");
+            return;
+        }
+        emit modFilesFinished(modId, files);
+    });
+
+    connect(reply, &QNetworkReply::errorOccurred, this, [this, reply](QNetworkReply::NetworkError) {
+        if (reply->error() == QNetworkReply::AuthenticationRequiredError) {
+            emit errorOccurred("CurseForge API Key 無效或已過期，請重新申請。");
+        }
+    });
+}
+
 void CurseForgeApi::fetchDownloadUrl(qint64 modId, qint64 fileId)
 {
     if (!hasApiKey()) {

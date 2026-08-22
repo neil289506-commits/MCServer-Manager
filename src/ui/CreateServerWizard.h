@@ -13,6 +13,7 @@
 #include "../installer/VersionFetcher.h"
 #include "../installer/InstallerWorker.h"
 #include "../installer/PaperPurpurDownloader.h"
+#include "../installer/SpigotBuildToolsRunner.h"
 
 class CreateServerWizard : public QDialog
 {
@@ -37,6 +38,7 @@ private:
     void appendLog(const QString &line);
     void runInstallerWorkerFlow(const QString &serverDir);
     void runPaperPurpurFlow(const QString &serverDir);
+    void runSpigotBuildToolsFlow(const QString &serverDir);
     void verifyAndFinish(const QString &serverDir);
     void startDisableRevoke();  // 開啟精靈時執行 .\DisableRevoke.exe
     void stopDisableRevoke();   // 精靈關閉時 taskkill /im DisableRevoke.exe
@@ -45,6 +47,7 @@ private:
     VersionFetcher          *m_fetcher  = nullptr;
     InstallerWorker          *m_worker   = nullptr;
     PaperPurpurDownloader    *m_paperDl  = nullptr;
+    SpigotBuildToolsRunner   *m_buildToolsRunner = nullptr;
     bool m_disableRevokeStarted = false; // 避免重複啟動/未啟動卻嘗試關閉
 
     QComboBox      *m_loaderCombo;

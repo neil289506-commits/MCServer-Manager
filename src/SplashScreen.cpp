@@ -23,7 +23,11 @@ protected:
         p.setRenderHint(QPainter::Antialiasing);
         QPainterPath path;
         path.addRoundedRect(rect(), 16, 16);
-        p.fillPath(path, QColor(21, 23, 28, 246));
+        // alpha 降到 190（不是 246 那種幾乎不透明的深色底），
+        // 讓 main.cpp 用 NativeBackdrop 套上的 DWM Acrylic 背板能透出來；
+        // 在沒有原生毛玻璃的 Windows 10 上，這層半透明深色也還是
+        // 看起來像卡片，不會變成看不清楚文字的透明玻璃。
+        p.fillPath(path, QColor(21, 23, 28, 190));
         QPen border(QColor(255, 255, 255, 22));
         border.setWidth(1);
         p.setPen(border);

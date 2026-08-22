@@ -20,6 +20,7 @@ CreateServerWizard::CreateServerWizard(ServerDirectoryManager *dirManager, QWidg
     m_fetcher = new VersionFetcher(this);
     m_worker  = new InstallerWorker(this);
     m_paperDl = new PaperPurpurDownloader(this);
+    m_buildToolsRunner = new SpigotBuildToolsRunner(this);
 
     connect(m_fetcher, &VersionFetcher::versionsReady,     this, &CreateServerWizard::onVersionsReady);
     connect(m_fetcher, &VersionFetcher::gameVersionsReady, this, &CreateServerWizard::onGameVersionsReady);
@@ -151,7 +152,8 @@ void CreateServerWizard::populateLoaderCombo()
 {
     for (auto t : {ModloaderType::Vanilla, ModloaderType::Fabric, ModloaderType::Quilt,
                     ModloaderType::Forge, ModloaderType::NeoForge,
-                    ModloaderType::Paper, ModloaderType::Purpur})
+                    ModloaderType::Paper, ModloaderType::Purpur,
+                    ModloaderType::Spigot, ModloaderType::Bukkit})
         m_loaderCombo->addItem(modloaderName(t), static_cast<int>(t));
 }
 
@@ -239,6 +241,21 @@ void CreateServerWizard::onLoaderChanged(int)
         m_gameVersionCombo->setEditable(true);
         m_gameVersionCombo->addItem("1.21.1");
         break;
+    case ModloaderType::Spigot:
+    case ModloaderType::Bukkit:
+        // 跟 Paper/Purpur 一樣讓使用者自己輸入版本號——但這裡沒有
+        // versions-api 可以查詢清單，BuildTools 支援的版本範圍完全
+        // 取決於 SpigotMC 有沒有維護對應版本的 BuildData，所以不像
+        // Paper/Purpur 那樣先給一個「保證存在」的預設版本，只給常見
+        // 版本當輸入範例，實際能不能編譯要跑了才知道。
+        m_loaderVersionCombo->setEnabled(false);
+        m_gameVersionCombo->setEditable(true);
+        m_gameVersionCombo->addItem("1.21.1");
+        appendLog(QStringLiteral(
+            "%1 沒有官方預編譯 jar 可下載，需要在本機用 BuildTools 現場編譯，"
+            "請確認電腦已安裝 git，且 java 版本跟目標 Minecraft 版本相容。")
+            .arg(modloaderName(loader)));
+        break;
     default: break;
     }
 }
@@ -262,6 +279,8 @@ void CreateServerWizard::onCreateClicked()
 
     if (loader == ModloaderType::Paper || loader == ModloaderType::Purpur)
         runPaperPurpurFlow(path);
+    else if (loader == ModloaderType::Spigot || loader == ModloaderType::Bukkit)
+        runSpigotBuildToolsFlow(path);
     else
         runInstallerWorkerFlow(path);
 }
@@ -307,6 +326,26 @@ void CreateServerWizard::runPaperPurpurFlow(const QString &serverDir)
             verifyAndFinish(serverDir);
         }, Qt::UniqueConnection);
     m_paperDl->download(loader, mcVer, serverDir);
+}
+
+void CreateServerWizard::runSpigotBuildToolsFlow(const QString &serverDir)
+{
+    const auto loader = static_cast<ModloaderType>(m_loaderCombo->currentData().toInt());
+    const QString mcVer = m_gameVersionCombo->currentText();
+    const QString javaPath = m_javaPathEdit->text().trimmed();
+
+    connect(m_buildToolsRunner, &SpigotBuildToolsRunner::progressMessage,
+            this, &CreateServerWizard::appendLog, Qt::UniqueConnection);
+    connect(m_buildToolsRunner, &SpigotBuildToolsRunner::progressPercent, this,
+        [this](int p){ if(p<0)m_progressBar->setRange(0,0); else{m_progressBar->setRange(0,100);m_progressBar->setValue(p);} },
+        Qt::UniqueConnection);
+    connect(m_buildToolsRunner, &SpigotBuildToolsRunner::buildFinished, this,
+        [this, serverDir](bool ok, const QString &jar, const QString &err){
+            if (!ok){ setBusy(false); appendLog("[錯誤] "+err); QMessageBox::warning(this,"編譯失敗",err); return; }
+            appendLog("編譯完成："+jar);
+            verifyAndFinish(serverDir);
+        }, Qt::UniqueConnection);
+    m_buildToolsRunner->build(loader, mcVer, serverDir, javaPath);
 }
 
 void CreateServerWizard::verifyAndFinish(const QString &serverDir)
@@ -363,6 +402,16 @@ void CreateServerWizard::verifyAndFinish(const QString &serverDir)
         resultMsg = installOk
             ? QString("%1 下載完成：%2").arg(modloaderName(loader), jars.first())
             : "找不到伺服器 jar，下載可能失敗";
+        break;
+    }
+    case ModloaderType::Spigot:
+    case ModloaderType::Bukkit: {
+        // Spigot/Bukkit：SpigotBuildToolsRunner 編譯完成後複製過來的 jar
+        const auto jars = dir.entryList({"spigot-*.jar","craftbukkit-*.jar"}, QDir::Files);
+        installOk = !jars.isEmpty();
+        resultMsg = installOk
+            ? QString("%1 編譯完成：%2").arg(modloaderName(loader), jars.first())
+            : "找不到編譯完成的 jar，BuildTools 可能執行失敗";
         break;
     }
     default: {

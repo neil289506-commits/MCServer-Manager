@@ -64,7 +64,10 @@ set(INSTALLER_SOURCES
     src/installer/InstallerWorker.cpp
     src/installer/PaperPurpurDownloader.h
     src/installer/PaperPurpurDownloader.cpp
+   src/installer/SpigotBuildToolsRunner.cpp  # 請確保路徑正確
+    src/installer/SpigotBuildToolsRunner.h
 )
+
 
 # ---------------------------------------------------------------------------
 # Network (Modrinth / CurseForge / 整合包匯入)
@@ -117,6 +120,8 @@ set(APP_SOURCES
     src/SplashScreen.cpp
     src/ui/ButtonAnimator.h
     src/ui/ButtonAnimator.cpp
+    src/ui/NativeBackdrop.h
+    src/ui/NativeBackdrop.cpp
 )
 
 if(WIN32)
@@ -145,6 +150,7 @@ target_link_libraries(MCServerManager PRIVATE
     "${CMAKE_SOURCE_DIR}/third_party/openssl/lib/libcrypto.lib"
     ws2_32   # OpenSSL 在 Windows 上依賴 Winsock（BIO socket 相關符號）
     crypt32  # OpenSSL 在 Windows 上依賴 CryptoAPI（憑證存放區存取）
+    dwmapi   # NativeBackdrop 呼叫 DwmSetWindowAttribute / DwmExtendFrameIntoClientArea 需要
 )
 
 set_target_properties(MCServerManager PROPERTIES WIN32_EXECUTABLE TRUE)

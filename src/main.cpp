@@ -8,6 +8,7 @@
 #include "MainWindow.h"
 #include "SplashScreen.h"
 #include "ui/ButtonAnimator.h"
+#include "ui/NativeBackdrop.h"
 #include "core/ResourceGuard.h"
 
 int main(int argc, char *argv[])
@@ -57,8 +58,13 @@ int main(int argc, char *argv[])
     // 感覺上就像「載入完成後直接渲染出主畫面」。
     MainWindow window;
     window.resize(1280, 800);
+    // 真毛玻璃：Windows 11 用 DWM Acrylic 系統背板；Windows 10 或更舊
+    // 版本 apply() 會回傳 false 但不影響任何後續流程，畫面自動退回
+    // style_dark.qss 裡半透明疊層模擬的效果，兩邊視覺上都說得過去。
+    NativeBackdrop::apply(&window, NativeBackdrop::Kind::Acrylic);
 
     auto *splash = new SplashScreen(); // WA_DeleteOnClose，自己在淡出結束後刪除自己
+    NativeBackdrop::apply(splash, NativeBackdrop::Kind::Acrylic);
     QObject::connect(splash, &SplashScreen::finished, &window, [&window]() {
         window.show();
     });

@@ -44,6 +44,7 @@ private slots:
 
     // CurseForge
     void onCurseForgeResults(const QVector<CurseForgeModSummary> &results);
+    void onCurseForgeFiles(qint64 modId, const QVector<CurseForgeFileInfo> &files);
     void onCurseForgeFileUrl(const QString &url);
 
 private:
@@ -52,6 +53,7 @@ private:
     QString contentFolder() const;           // 返回對應的資料夾路徑（相對於 serverDir）
     QString modrinthProjectType() const;
     int curseForgeClassId() const;
+    int curseForgeLoaderType() const;        // 把 m_loader（"forge"/"fabric"/...）轉成 CurseForge 的 modLoaderType 數字代碼
     QString fileExtension() const;           // .zip 或 .jar
 
     ContentType  m_type;
@@ -82,6 +84,7 @@ private:
     QPushButton  *m_bulkImportBtn;
 
     QString m_currentProjectId;
-    qint64  m_pendingCFModId  = 0;
-    qint64  m_pendingCFFileId = 0;
+    qint64  m_pendingCFModId  = 0; // 目前選取、正在等待 fetchModFiles 回應的 modId，
+                                    // 用來擋掉「使用者已經點選別的模組，但舊的檔案清單
+                                    // 回應才姍姍來遲」這種 race condition
 };

@@ -5,9 +5,10 @@
 // 合併版本：前 6 個 enumerator 順序刻意跟舊版 MCModloaderInstaller 的
 // ModloaderInfo.h 完全一致，這樣 InstallerWorker.cpp / VersionFetcher.cpp
 // 裡對 ModloaderType::Vanilla ~ OptiFine 的 switch/case 完全不用改一行。
-// Paper/Purpur/Spigot/Bukkit 是新專案加的，InstallerWorker 目前不支援這 4 種
-// （見 CreateServerWizard 裡的 PaperPurpurDownloader，Spigot/Bukkit 需要
-// BuildTools 編譯，本專案先不做）。
+// Paper/Purpur/Spigot/Bukkit 是新專案加的，InstallerWorker 不支援這 4 種：
+// Paper/Purpur 由 PaperPurpurDownloader 處理（官方直接提供編譯好的 jar）；
+// Spigot/Bukkit 由 SpigotBuildToolsRunner 處理（沒有官方預編譯 jar，
+// 靠使用者本機執行 BuildTools.jar 現場編譯，見該類別開頭的說明）。
 enum class ModloaderType {
     Vanilla, Fabric, Quilt, Forge, NeoForge, OptiFine,   // <- 舊專案原有，順序不可變動
     Paper, Purpur, Spigot, Bukkit,                        // <- 新增
@@ -84,8 +85,8 @@ inline ModloaderCapability capabilityOf(ModloaderType t) {
     case ModloaderType::OptiFine: return {true, false,":/icons/unknown.png",  "#4FC3F7", "效能與畫面增強（僅限用戶端）"};
     case ModloaderType::Paper:    return {false,true, ":/icons/paper.png",    "#4FC3F7", "高效能外掛伺服器核心"};
     case ModloaderType::Purpur:   return {false,true, ":/icons/purpur.png",   "#8E5FE0", "Paper 分支，更多客製選項"};
-    case ModloaderType::Spigot:   return {false,true, ":/icons/spigot.png",   "#F0A500", "外掛伺服器核心（需 BuildTools，尚未支援）"};
-    case ModloaderType::Bukkit:   return {false,true, ":/icons/bukkit.png",   "#C77B32", "外掛 API 基礎核心（需 BuildTools，尚未支援）"};
+    case ModloaderType::Spigot:   return {false,true, ":/icons/spigot.png",   "#F0A500", "外掛伺服器核心（本機用 BuildTools 現場編譯）"};
+    case ModloaderType::Bukkit:   return {false,true, ":/icons/bukkit.png",   "#C77B32", "外掛 API 基礎核心（本機用 BuildTools 現場編譯）"};
     default:                      return {false,false,":/icons/unknown.png", "#777777", "未知類型"};
     }
 }

@@ -28,6 +28,7 @@ void ContentBrowserPage::setCurseForgeApi(CurseForgeApi *api)
     m_curseForge = api;
     if (!m_curseForge) return;
     connect(m_curseForge, &CurseForgeApi::searchFinished,      this, &ContentBrowserPage::onCurseForgeResults);
+    connect(m_curseForge, &CurseForgeApi::modFilesFinished,    this, &ContentBrowserPage::onCurseForgeFiles);
     connect(m_curseForge, &CurseForgeApi::downloadUrlFinished, this, &ContentBrowserPage::onCurseForgeFileUrl);
     connect(m_curseForge, &CurseForgeApi::errorOccurred, this, [this](const QString &e){
         m_statusLabel->setText("CurseForge 錯誤：" + e);
@@ -70,6 +71,18 @@ int ContentBrowserPage::curseForgeClassId() const
     case ContentType::Datapack:     return 6945;
     }
     return 6;
+}
+
+int ContentBrowserPage::curseForgeLoaderType() const
+{
+    // 數值對應官方文件 ModLoaderType 列舉，抽成獨立函式是因為
+    // onSearchClicked（搜尋時過濾）跟 onItemSelected（選中模組後查
+    // 檔案清單時過濾）都需要同一份對應表，原本兩邊各寫一次容易漏改。
+    if (m_loader == "fabric")   return 4;
+    if (m_loader == "forge")    return 1;
+    if (m_loader == "neoforge") return 6;
+    if (m_loader == "quilt")    return 5;
+    return 0;
 }
 
 QString ContentBrowserPage::fileExtension() const
@@ -232,12 +245,7 @@ void ContentBrowserPage::onSearchClicked()
             return;
         }
         // CurseForge loader 對應數字
-        int loaderType = 0;
-        if (m_loader == "fabric")   loaderType = 4;
-        else if (m_loader == "forge")    loaderType = 1;
-        else if (m_loader == "neoforge") loaderType = 6;
-        else if (m_loader == "quilt")    loaderType = 5;
-        m_curseForge->searchMods(query, m_gameVersion, loaderType, curseForgeClassId());
+        m_curseForge->searchMods(query, m_gameVersion, curseForgeLoaderType(), curseForgeClassId());
     }
 }
 
@@ -287,16 +295,11 @@ void ContentBrowserPage::onItemSelected(int row)
         m_modrinth->fetchVersionFiles(m_currentProjectId, m_gameVersion, m_loader);
     } else {
         m_pendingCFModId = nameItem->data(Qt::UserRole).toLongLong();
-        // CurseForge 版本列表需要另一個 API 呼叫
-        // 這裡先填入提示
-        m_filesTable->setRowCount(1);
-        auto *item = new QTableWidgetItem("(CurseForge - 點擊下載將取得最新相容版本)");
-        item->setData(Qt::UserRole, m_pendingCFModId);
-        m_filesTable->setItem(0, 0, item);
-        m_filesTable->setItem(0, 1, new QTableWidgetItem(""));
-        m_filesTable->selectRow(0);
-        m_downloadBtn->setEnabled(true);
-        m_statusLabel->setText("已選取 CurseForge 項目，點擊下載取得最新版本");
+        // 真正去查這個模組在目前遊戲版本／載入器下有哪些檔案可選，
+        // 而不是像之前那樣塞一個假的佔位列——那樣使用者永遠沒有真正的
+        // fileId，點下載時 fetchDownloadUrl(modId, 0) 一定會被
+        // 「無效的 modId 或 fileId」擋下來。
+        m_curseForge->fetchModFiles(m_pendingCFModId, m_gameVersion, curseForgeLoaderType());
     }
 }
 
@@ -316,6 +319,36 @@ void ContentBrowserPage::onModrinthFiles(const QVector<ModrinthFileInfo> &files)
         m_statusLabel->setText(QString("找到 %1 個符合 %2 版本的檔案").arg(files.size()).arg(m_gameVersion));
     } else {
         m_statusLabel->setText(QString("此版本（%1）沒有相容的檔案").arg(m_gameVersion));
+    }
+}
+
+void ContentBrowserPage::onCurseForgeFiles(qint64 modId, const QVector<CurseForgeFileInfo> &files)
+{
+    // 使用者可能在這個回應回來之前就已經點了別的模組，這種過時回應
+    // 直接丟掉，不然會把上一個模組的檔案清單誤植到目前選取的模組上。
+    if (modId != m_pendingCFModId) return;
+
+    m_filesTable->setRowCount(files.size());
+    for (int i = 0; i < files.size(); ++i) {
+        const auto &f = files[i];
+        auto *nameItem = new QTableWidgetItem(f.displayName);
+        // 真正的 fileId 存在 UserRole 裡，onDownloadClicked 直接從這裡讀，
+        // 不再依賴任何成員變數暫存 —— 這就是原本 bug 的根本修法。
+        nameItem->setData(Qt::UserRole, f.fileId);
+        m_filesTable->setItem(i, 0, nameItem);
+
+        const double sizeMb = f.fileLength / 1024.0 / 1024.0;
+        const QString sizeText = QString::number(sizeMb, 'f', 2) + " MB";
+        m_filesTable->setItem(i, 1, new QTableWidgetItem(f.fileDate.isEmpty() ? sizeText
+                                                                               : (f.fileDate + "  ·  " + sizeText)));
+    }
+
+    if (!files.isEmpty()) {
+        m_filesTable->selectRow(0);
+        m_downloadBtn->setEnabled(true);
+        m_statusLabel->setText(QString("找到 %1 個符合 %2 版本的檔案").arg(files.size()).arg(m_gameVersion));
+    } else {
+        m_statusLabel->setText(QString("此模組沒有符合 %1 版本的檔案").arg(m_gameVersion));
     }
 }
 
@@ -343,9 +376,16 @@ void ContentBrowserPage::onDownloadClicked()
                              : 0;
 
     if (platform == 1 && m_curseForge) {
-        // CurseForge：先查詢下載連結
+        // CurseForge：fileId 是使用者在 m_filesTable 選的那一列，
+        // 存在該列 item 的 UserRole 裡（由 onCurseForgeFiles 填入），
+        // 不再是永遠是 0 的成員變數。
+        const qint64 fileId = m_filesTable->item(row, 0)->data(Qt::UserRole).toLongLong();
+        if (fileId <= 0) {
+            QMessageBox::warning(this, "錯誤", "找不到這個檔案的 fileId，請重新選擇模組。");
+            return;
+        }
         m_statusLabel->setText("正在取得 CurseForge 下載連結...");
-        m_curseForge->fetchDownloadUrl(m_pendingCFModId, m_pendingCFFileId);
+        m_curseForge->fetchDownloadUrl(m_pendingCFModId, fileId);
     } else {
         const QString url      = m_filesTable->item(row, 0)->data(Qt::UserRole).toString();
         const QString filename = m_filesTable->item(row, 0)->text();

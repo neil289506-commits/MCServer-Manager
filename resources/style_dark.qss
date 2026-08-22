@@ -12,7 +12,12 @@
 }
 
 QMainWindow, QWidget {
-    background-color: #15171c;
+    /* alpha 224（不是 255 全不透明）：main.cpp 用 NativeBackdrop 套上
+       Windows 11 的 Acrylic 系統背板時，這層半透明底色才不會整個蓋掉
+       DWM 算出來的模糊效果。Windows 10 或更舊版本 NativeBackdrop::apply
+       會直接失敗跳過，畫面上看起來就是這層半透明深色鋪滿整個視窗，
+       依然是完整可讀的深色主題，不會露出桌面而看起來像破圖。 */
+    background-color: rgba(21, 23, 28, 224);
     color: #f2f2f7;
 }
 
