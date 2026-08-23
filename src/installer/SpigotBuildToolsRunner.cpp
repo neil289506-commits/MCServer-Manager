@@ -5,11 +5,30 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
-#include <QDateTime>
+#include <QProcess>
+#include <QDesktopServices>
+#include <QUrl>
+#include <QWidget>
+#include <QFileDialog>
+#include <QMessageBox>
 
 #ifdef Q_OS_WIN
 #include <windows.h>
 #endif
+
+// 固定釘住 Jenkins 上的一個特定建置編號，而不是 lastSuccessfulBuild——
+// 這是刻意的選擇：這個編號是有實際驗證過可以正常運作的版本，往後如果
+// SpigotMC 那邊的 lastSuccessfulBuild 又壞了或行為改變，這裡不會跟著遭殃。
+// 缺點是新的 Minecraft 版本如果需要更新版的 BuildTools 才支援，
+// 這裡就得手動更新這個數字——目前先照需求釘死。
+static const char *kBuildToolsUrl =
+    "https://hub.spigotmc.org/jenkins/job/BuildTools/200/artifact/target/BuildTools.jar";
+
+// getbukkit.org 沒有公開、可依版本組出網址的 API，這組連結是針對某個
+// 特定版本的下載頁——之後要換版本得自己去 getbukkit.org 重新複製連結
+// 更新這裡。這也是為什麼 Bukkit 的自動化只做到「幫你把下載頁打開」，
+// 剩下的（挑對版本、按下載）留給使用者自己在頁面上完成。
+static const char *kGetBukkitUrl = "https://getbukkit.org/get/qsO1otRtnFoA6vttFrsizKKYGz9WV5Mu";
 
 SpigotBuildToolsRunner::SpigotBuildToolsRunner(QObject *parent)
     : QObject(parent), m_nam(new QNetworkAccessManager(this))
@@ -18,60 +37,49 @@ SpigotBuildToolsRunner::SpigotBuildToolsRunner(QObject *parent)
 
 QString SpigotBuildToolsRunner::buildToolsWorkDir() const
 {
-    // 獨立於任何一個伺服器資料夾之外，放在程式的資料目錄底下，
-    // 這樣 BuildTools 產生的原始碼快取、Maven 依賴、.git 歷史
-    // 可以在「編譯不同伺服器但相同 MC 版本」時重複利用，不用每次
-    // 建立新伺服器都重新下載一次動輒數百 MB 的東西。
+    // 放在程式的 AppData 資料目錄底下，跟任何一個伺服器資料夾分開，
+    // BuildTools.jar 本身、還有它編譯時產生的原始碼/Maven 快取都能在
+    // 下次編譯（同版本或不同伺服器）時重複利用。
     const QString base = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
     return QDir(base).filePath("BuildTools");
 }
 
-void SpigotBuildToolsRunner::hideProcessWindow(QProcess *p)
-{
-#ifdef Q_OS_WIN
-    p->setCreateProcessArgumentsModifier([](QProcess::CreateProcessArguments *args) {
-        args->flags |= CREATE_NO_WINDOW;
-    });
-#else
-    Q_UNUSED(p);
-#endif
-}
-
-void SpigotBuildToolsRunner::build(ModloaderType loader, const QString &mcVersion,
-                                     const QString &destDir, const QString &javaPath)
+void SpigotBuildToolsRunner::start(ModloaderType loader, const QString &mcVersion, const QString &javaPath)
 {
     if (loader != ModloaderType::Spigot && loader != ModloaderType::Bukkit) {
-        emit buildFinished(false, {}, "SpigotBuildToolsRunner 只支援 Spigot/Bukkit");
-        return;
-    }
-    if (mcVersion.trimmed().isEmpty()) {
-        emit buildFinished(false, {}, "請先填入要編譯的 Minecraft 版本號");
+        emit builderLaunchFailed("SpigotBuildToolsRunner 只支援 Spigot/Bukkit");
         return;
     }
 
     m_loader    = loader;
     m_mcVersion = mcVersion.trimmed();
-    m_destDir   = destDir;
     m_javaPath  = javaPath;
 
+    if (loader == ModloaderType::Bukkit) {
+        // Bukkit 不用編譯，直接打開瀏覽器讓使用者自己去 getbukkit.org 下載，
+        // 這個連結目前對應的是一個固定版本，不同版本需要自己去網站重新找。
+        emit statusMessage("正在開啟瀏覽器前往 getbukkit.org 下載頁...");
+        if (!QDesktopServices::openUrl(QUrl(kGetBukkitUrl))) {
+            emit builderLaunchFailed("無法開啟瀏覽器，請手動前往：" + QString(kGetBukkitUrl));
+            return;
+        }
+        emit builderLaunched();
+        return;
+    }
+
+    if (m_mcVersion.isEmpty()) {
+        emit builderLaunchFailed("請先填入要編譯的 Minecraft 版本號");
+        return;
+    }
+
     QDir().mkpath(buildToolsWorkDir());
-    QDir().mkpath(destDir);
-
-    emit progressMessage(QStringLiteral(
-        "準備編譯 %1 %2 —— BuildTools 需要系統已安裝 git，"
-        "且 JDK 版本需與此 Minecraft 版本相容（1.17+ 需要 JDK17+，"
-        "1.8~1.16 用 JDK8）。整個過程視版本與網路可能需要 3~15 分鐘，請耐心等候。"
-    ).arg(modloaderName(loader), m_mcVersion));
-
+    emit statusMessage("正在下載 BuildTools.jar...");
     downloadBuildToolsJar();
 }
 
 void SpigotBuildToolsRunner::downloadBuildToolsJar()
 {
-    emit progressMessage("正在下載最新版 BuildTools.jar...");
-    emit progressPercent(-1);
-
-    const QUrl url("https://hub.spigotmc.org/jenkins/job/BuildTools/lastSuccessfulBuild/artifact/target/BuildTools.jar");
+    const QUrl url(kBuildToolsUrl);
     auto *reply = m_nam->get(QNetworkRequest(url));
 
     connect(reply, &QNetworkReply::finished, this, [this, reply]() {
@@ -79,16 +87,15 @@ void SpigotBuildToolsRunner::downloadBuildToolsJar()
         const QString jarPath = QDir(buildToolsWorkDir()).filePath("BuildTools.jar");
 
         if (reply->error() != QNetworkReply::NoError) {
-            // 下載失敗（例如暫時斷網）不直接放棄——如果上次已經下載過、
-            // 本地已經有一份 BuildTools.jar，就沿用舊版繼續編譯，總比
-            // 完全無法動工好；只有真的一份都沒有時才回報錯誤中止。
+            // 下載失敗但本機已經有舊版快取時，沿用舊版繼續（BuildTools.jar
+            // 版本雖然可能舊，但對已經支援的版本仍然堪用）；完全沒有時才中止。
             if (QFileInfo::exists(jarPath)) {
-                emit progressMessage(QStringLiteral(
-                    "下載最新 BuildTools.jar 失敗（%1），改用本機已快取的舊版繼續。")
+                emit statusMessage(QStringLiteral(
+                    "下載 BuildTools.jar 失敗（%1），改用本機已快取的版本繼續。")
                     .arg(reply->errorString()));
-                onBuildToolsJarReady(true, {});
+                onBuildToolsDownloaded(true, {});
             } else {
-                onBuildToolsJarReady(false, QStringLiteral(
+                onBuildToolsDownloaded(false, QStringLiteral(
                     "下載 BuildTools.jar 失敗：%1").arg(reply->errorString()));
             }
             return;
@@ -96,114 +103,93 @@ void SpigotBuildToolsRunner::downloadBuildToolsJar()
 
         QFile f(jarPath);
         if (!f.open(QIODevice::WriteOnly)) {
-            onBuildToolsJarReady(false, QStringLiteral("無法寫入 %1").arg(jarPath));
+            onBuildToolsDownloaded(false, QStringLiteral("無法寫入 %1").arg(jarPath));
             return;
         }
         f.write(reply->readAll());
         f.close();
-        onBuildToolsJarReady(true, {});
+        onBuildToolsDownloaded(true, {});
     });
 }
 
-void SpigotBuildToolsRunner::onBuildToolsJarReady(bool ok, const QString &errorMessage)
+void SpigotBuildToolsRunner::onBuildToolsDownloaded(bool ok, const QString &errorMessage)
 {
     if (!ok) {
-        emit buildFinished(false, {}, errorMessage);
+        emit builderLaunchFailed(errorMessage);
         return;
     }
-    startBuildToolsProcess();
+    launchBuildToolsVisibleConsole();
 }
 
-void SpigotBuildToolsRunner::startBuildToolsProcess()
+void SpigotBuildToolsRunner::launchBuildToolsVisibleConsole()
 {
     const QString java = m_javaPath.isEmpty() ? "java" : m_javaPath;
     const QString jarPath = QDir(buildToolsWorkDir()).filePath("BuildTools.jar");
 
-    // --compile 只影響「最後編出哪些產物」，Spigot 一定會連 CraftBukkit
-    // 一起編（Spigot 是疊在 CraftBukkit 上面的分支），所以選 Spigot 時
-    // 兩個 jar 都會出現在工作目錄，我們只挑需要的那個搬走；選 Bukkit
-    // 則只編 CraftBukkit，省下編 Spigot 那一段時間。
-    const QString compileTarget = (m_loader == ModloaderType::Bukkit) ? "CRAFTBUKKIT" : "SPIGOT";
+    // Spigot 一定會連 CraftBukkit 一起編（Spigot 疊在 CraftBukkit 上面），
+    // 所以固定用 --compile SPIGOT；使用者選 Spigot 時兩個 jar 都會出現在
+    // 工作目錄裡，稍後手動匯入時挑 spigot-*.jar 就好。
+    const QString javaArgs = QString("-jar \"%1\" --rev %2 --compile SPIGOT")
+                                  .arg(jarPath, m_mcVersion);
 
-    QStringList args;
-    args << "-Xmx2G" << "-jar" << jarPath
-         << "--rev" << m_mcVersion
-         << "--compile" << compileTarget;
+#ifdef Q_OS_WIN
+    // 我們的主程式是 WIN32 子系統（沒有主控台），直接執行 java.exe 會讓它的
+    // 輸出無處可去，使用者什麼都看不到。這裡改用 `cmd /c start` 開一個
+    // 全新、看得見的主控台視窗來跑，結束後加 `& pause` 讓視窗留著，
+    // 使用者才能看到最後的成功/失敗訊息，不會一閃而過。
+    const QString cmdLine = QString(
+        "start \"BuildTools - %1\" cmd /k \"%2 %3 & echo. & echo 建置流程結束，請確認上面有沒有錯誤，"
+        "沒問題的話可以關閉這個視窗回到 MC Server Manager 匯入編譯好的 jar。\"")
+        .arg(m_mcVersion, java, javaArgs);
 
-    emit progressMessage("Running: " + java + " " + args.join(' '));
-    emit progressPercent(-1);
+    const bool launched = QProcess::startDetached("cmd.exe", {"/c", cmdLine}, buildToolsWorkDir());
+#else
+    // 非 Windows 平台沒有對應的終端機慣例可以通用，直接嘗試用系統預設
+    // terminal 開一個互動 shell；不同 Linux 桌面環境的終端機程式不一致，
+    // 這裡盡力而為，失敗的話至少 statusMessage 裡有完整指令可以複製手動貼上跑。
+    const bool launched = QProcess::startDetached(
+        "x-terminal-emulator", {"-e", QString("%1 %2").arg(java, javaArgs)}, buildToolsWorkDir());
+#endif
 
-    m_process = new QProcess(this);
-    m_process->setWorkingDirectory(buildToolsWorkDir());
-    m_process->setProcessChannelMode(QProcess::MergedChannels);
-    hideProcessWindow(m_process);
-
-    connect(m_process, &QProcess::readyReadStandardOutput,
-            this, &SpigotBuildToolsRunner::onProcessOutput);
-    connect(m_process, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
-            this, &SpigotBuildToolsRunner::onProcessFinished);
-
-    m_process->start(java, args);
-}
-
-void SpigotBuildToolsRunner::onProcessOutput()
-{
-    const QString out = QString::fromUtf8(m_process->readAllStandardOutput()).trimmed();
-    if (!out.isEmpty()) emit progressMessage(out);
-}
-
-void SpigotBuildToolsRunner::onProcessFinished(int exitCode, QProcess::ExitStatus status)
-{
-    m_process->deleteLater();
-    m_process = nullptr;
-
-    if (exitCode != 0 || status != QProcess::NormalExit) {
-        emit buildFinished(false, {}, QStringLiteral(
-            "BuildTools 編譯失敗（結束碼 %1），請往上檢查紀錄——"
-            "常見原因是 JDK 版本跟這個 Minecraft 版本不相容，或是網路連線中斷。")
-            .arg(exitCode));
+    if (!launched) {
+        emit builderLaunchFailed(QStringLiteral(
+            "無法自動開啟建置視窗，請自行開啟終端機，切換到「%1」執行：\n%2 %3")
+            .arg(buildToolsWorkDir(), java, javaArgs));
         return;
     }
 
-    // BuildTools 編譯完成後的產物固定放在工作目錄根層，命名規則是
-    // spigot-<版本>.jar / craftbukkit-<版本>.jar，但版本字串在少數
-    // 情況下跟 --rev 傳入的不完全一樣（例如 BuildTools 內部會把某些
-    // 快照版本號正規化），所以先找精準檔名，找不到再退而求其次抓
-    // 工作目錄裡最新修改的同前綴 jar。
-    const QDir workDir(buildToolsWorkDir());
-    const QString prefix = (m_loader == ModloaderType::Bukkit) ? "craftbukkit-" : "spigot-";
-    const QString exactName = prefix + m_mcVersion + ".jar";
-
-    QString sourceJar = workDir.filePath(exactName);
-    if (!QFileInfo::exists(sourceJar)) {
-        QFileInfoList candidates = workDir.entryInfoList({prefix + "*.jar"}, QDir::Files, QDir::Time);
-        if (!candidates.isEmpty())
-            sourceJar = candidates.first().absoluteFilePath(); // QDir::Time 預設由新到舊排序
-        else
-            sourceJar.clear();
-    }
-
-    if (sourceJar.isEmpty()) {
-        emit buildFinished(false, {}, QStringLiteral(
-            "BuildTools 執行完成，但找不到編譯出來的 %1*.jar，"
-            "請往上檢查完整紀錄確認是否有隱藏的錯誤。").arg(prefix));
-        return;
-    }
-
-    const QString destJar = QDir(m_destDir).filePath(prefix + m_mcVersion + ".jar");
-    QFile::remove(destJar); // QFile::copy 若目的檔已存在會直接失敗，先清掉舊檔
-    if (!QFile::copy(sourceJar, destJar)) {
-        emit buildFinished(false, {}, QStringLiteral("編譯成功，但複製到伺服器資料夾失敗：%1").arg(destJar));
-        return;
-    }
-
-    emit progressPercent(100);
-    emit buildFinished(true, QFileInfo(destJar).fileName(), {});
+    emit statusMessage("已開啟 BuildTools 主控台視窗，請等待編譯完成（可能需要 3~15 分鐘）。");
+    emit builderLaunched();
 }
 
-void SpigotBuildToolsRunner::cancel()
+void SpigotBuildToolsRunner::importBuiltJar(ModloaderType loader, const QString &mcVersion,
+                                              const QString &destDir, QWidget *dialogParent)
 {
-    if (m_process) {
-        m_process->kill();
+    const QString startDir = (loader == ModloaderType::Spigot || loader == ModloaderType::Bukkit)
+        ? buildToolsWorkDir()
+        : QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
+
+    const QString title = (loader == ModloaderType::Bukkit)
+        ? "請選擇剛才從 getbukkit.org 下載的 CraftBukkit jar"
+        : "請選擇 BuildTools 編譯完成的 spigot-*.jar";
+
+    const QString filePath = QFileDialog::getOpenFileName(
+        dialogParent, title, startDir, "Jar 檔案 (*.jar)");
+
+    if (filePath.isEmpty()) {
+        emit importFailed("使用者取消了選擇檔案");
+        return;
     }
+
+    QDir().mkpath(destDir);
+    const QString prefix = (loader == ModloaderType::Bukkit) ? "craftbukkit-" : "spigot-";
+    const QString destJar = QDir(destDir).filePath(prefix + mcVersion + ".jar");
+
+    QFile::remove(destJar); // QFile::copy 目的檔已存在會直接失敗，先清掉舊檔
+    if (!QFile::copy(filePath, destJar)) {
+        emit importFailed(QStringLiteral("複製失敗：無法把 %1 複製到 %2").arg(filePath, destJar));
+        return;
+    }
+
+    emit importFinished(QFileInfo(destJar).fileName());
 }

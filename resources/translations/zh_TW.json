@@ -1,0 +1,161 @@
+{
+  "App": {
+    "Title": "MC Server Manager",
+    "NewServer": "新增伺服器",
+    "About": "關於"
+  },
+  "Dashboard": {
+    "Title": "儀表板",
+    "StartServer": "啟動伺服器",
+    "StopServer": "停止伺服器",
+    "PauseServer": "暫停伺服器",
+    "ResumeServer": "繼續伺服器",
+    "CopyIP": "複製 IP",
+    "OpenFolder": "開啟資料夾",
+    "Status": "狀態",
+    "Online": "線上",
+    "Offline": "離線",
+    "Running": "執行中",
+    "Stopped": "已停止"
+  },
+  "Console": {
+    "Title": "終端機",
+    "SendCommand": "傳送指令",
+    "ClearLog": "清除日誌"
+  },
+  "Properties": {
+    "Title": "設定檔編輯器",
+    "ServerName": "伺服器名稱",
+    "GameMode": "遊戲模式",
+    "Difficulty": "難度",
+    "MaxPlayers": "最大玩家數",
+    "Port": "連接埠",
+    "MOTD": "伺服器公告",
+    "Save": "保存",
+    "Cancel": "取消"
+  },
+  "ContentBrowser": {
+    "Mods": "Mod",
+    "ResourcePacks": "資源包",
+    "Datapacks": "資料包",
+    "Search": "搜尋",
+    "Platform": "平台",
+    "Download": "下載",
+    "Enable": "啟用",
+    "Disable": "停用",
+    "Delete": "刪除",
+    "Downloading": "下載中...",
+    "Downloaded": "已下載"
+  },
+  "WorldManager": {
+    "Title": "世界管理",
+    "SwapWorld": "更換世界",
+    "GenerateNew": "生成新世界",
+    "OpenFolder": "開啟世界資料夾",
+    "ImportWorld": "匯入世界"
+  },
+  "PlayerManager": {
+    "Title": "玩家管理",
+    "OnlinePlayers": "線上玩家",
+    "Whitelist": "白名單",
+    "Operators": "管理員",
+    "Name": "名稱",
+    "UUID": "UUID",
+    "Add": "新增",
+    "Remove": "移除",
+    "Refresh": "重新整理"
+  },
+  "BanList": {
+    "Title": "封鎖名單",
+    "PlayerBans": "玩家封鎖",
+    "IPBans": "IP 封鎖",
+    "Reason": "原因",
+    "Until": "到期",
+    "Pardon": "解除封鎖"
+  },
+  "BackupManager": {
+    "Title": "備份管理",
+    "CreateBackup": "建立備份",
+    "RestoreBackup": "還原備份",
+    "DeleteBackup": "刪除備份",
+    "BackupList": "備份清單",
+    "Date": "日期",
+    "Size": "大小"
+  },
+  "Performance": {
+    "Title": "效能監控",
+    "CPU": "CPU 使用率",
+    "Memory": "記憶體使用率",
+    "Percent": "%"
+  },
+  "CreateWizard": {
+    "Title": "建立新伺服器",
+    "SelectCore": "選擇伺服器核心",
+    "SelectVersion": "選擇遊戲版本",
+    "ServerName": "伺服器名稱",
+    "JavaPath": "Java 路徑",
+    "BrowseJava": "瀏覽...",
+    "Create": "建立並下載",
+    "Cancel": "取消",
+    "CreationFailed": "建立失敗",
+    "BuildToolsComplete": "我已完成建置，選擇 jar..."
+  },
+  "Settings": {
+    "Title": "設定",
+    "Language": "語言",
+    "APIKey": "CurseForge API Key",
+    "Save": "保存",
+    "Cancel": "取消"
+  },
+  "Legacy": {
+    "ServerBackup": "伺服器備份",
+    "BackupFiles": "備份檔案清單：",
+    "Restore": "還原備份",
+    "Error": "錯誤",
+    "NoServer": "尚未選擇伺服器",
+    "Search": "搜尋",
+    "Refresh": "重新整理",
+    "Delete": "刪除",
+    "PlayerBans": "玩家封鎖",
+    "IPBans": "IP 封鎖",
+    "OnlinePlayers": "在線玩家",
+    "Whitelist": "白名單",
+    "Operators": "OP",
+    "Save": "儲存",
+    "Cancel": "取消",
+    "Send": "發送",
+    "Platform": "平台：",
+    "MatchingFiles": "符合版本的檔案：",
+    "DownloadToServer": "下載到伺服器",
+    "Installed": "已安裝",
+    "EnableDisable": "啟用/停用",
+    "BulkImport": "批量匯入...",
+    "ServerPath": "路徑：",
+    "Stopped": "已停止",
+    "Paused": "已暫停",
+    "Running": "執行中",
+    "WorldFiles": "檔案",
+    "ChooseZip": "選擇 zip 並更換世界...",
+    "OpenWorldFolder": "開啟世界資料夾",
+    "GenerateWorld": "生成新世界",
+    "Browse": "瀏覽...",
+    "Close": "關閉"
+  },
+  "Common": {
+    "Refresh": "重新整理",
+    "Yes": "是",
+    "No": "否",
+    "OK": "確定",
+    "Close": "關閉",
+    "Error": "錯誤",
+    "Success": "成功",
+    "Warning": "警告",
+    "Information": "資訊",
+    "Loading": "載入中...",
+    "Saving": "保存中...",
+    "Delete": "刪除",
+    "Edit": "編輯",
+    "Copy": "複製",
+    "Paste": "貼上"
+  }
+}

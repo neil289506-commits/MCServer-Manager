@@ -1,8 +1,8 @@
 #include "MainWindow.h"
 #include "ui/CreateServerWizard.h"
+#include "ui/SettingsDialog.h"
 #include "security/CurseForgeSecureStorage.h"
 #include <QSettings>
-#include <QInputDialog>
 #include <QMessageBox>
 #include <QVBoxLayout>
 #include <QHBoxLayout>
@@ -60,6 +60,9 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
 
     setupUi();
     refreshServerList();
+
+        connect(&LanguageManager::instance(), &LanguageManager::languageChanged,
+            this, &MainWindow::onLanguageChanged);
 
     connect(m_procManager, &ServerProcessManager::logLine,
             m_console, &ConsolePanel::appendLine);
@@ -183,6 +186,28 @@ void MainWindow::setupUi()
     });
 }
 
+void MainWindow::onLanguageChanged(LanguageManager::Language language)
+{
+    Q_UNUSED(language);
+    retranslateUi();
+}
+
+void MainWindow::retranslateUi()
+{
+    setWindowTitle(TR("App.Title"));
+    m_tabWidget->setTabText(m_tabWidget->indexOf(m_dashboard), TR("Dashboard.Title"));
+    m_tabWidget->setTabText(m_tabWidget->indexOf(m_console), TR("Console.Title"));
+    m_tabWidget->setTabText(m_tabWidget->indexOf(m_propsEditor), TR("Properties.Title"));
+    m_tabWidget->setTabText(m_tabWidget->indexOf(m_modBrowser), TR("ContentBrowser.Mods"));
+    m_tabWidget->setTabText(m_tabWidget->indexOf(m_resPack), TR("ContentBrowser.ResourcePacks"));
+    m_tabWidget->setTabText(m_tabWidget->indexOf(m_datapack), TR("ContentBrowser.Datapacks"));
+    m_tabWidget->setTabText(m_tabWidget->indexOf(m_worldMgmt), TR("WorldManager.Title"));
+    m_tabWidget->setTabText(m_tabWidget->indexOf(m_playerMgmt), TR("PlayerManager.Title"));
+    m_tabWidget->setTabText(m_tabWidget->indexOf(m_banList), TR("BanList.Title"));
+    m_tabWidget->setTabText(m_tabWidget->indexOf(m_backupMgr), TR("BackupManager.Title"));
+    m_tabWidget->setTabText(m_tabWidget->indexOf(m_perfMonitor), TR("Performance.Title"));
+}
+
 void MainWindow::refreshServerList()
 {
     const auto servers = m_dirManager->scanServers();
@@ -273,26 +298,12 @@ void MainWindow::onDeleteServer(const QString &serverId)
 
 void MainWindow::onSettingsClicked()
 {
-    const QString cur = CurseForgeSecureStorage::loadApiKey();
-    bool ok = false;
-    const QString key = QInputDialog::getText(this, "CurseForge API Key",
-        "請貼上 API Key（留空 = 清除）：\n\n"
-        "（此金鑰會用 RSA-2048 + AES-256-GCM 混合加密後儲存，"
-        "不會以明文形式存在磁碟上）",
-        QLineEdit::Password, cur, &ok);
-    if (!ok) return;
+    SettingsDialog dialog(this);
+    if (dialog.exec() != QDialog::Accepted) return;
 
-    if (!CurseForgeSecureStorage::saveApiKey(key)) {
-        QMessageBox::warning(this, "儲存失敗",
-            "無法儲存 API Key：\n" + CurseForgeSecureStorage::lastError());
-        return;
-    }
-
+    const QString key = CurseForgeSecureStorage::loadApiKey();
     m_curseForgeApi->setApiKey(key);
-    // 同步更新所有內容頁
     m_modBrowser->setCurseForgeApi(m_curseForgeApi);
     m_resPack->setCurseForgeApi(m_curseForgeApi);
     m_datapack->setCurseForgeApi(m_curseForgeApi);
-    QMessageBox::information(this, "已儲存",
-        key.isEmpty() ? "已清除 API Key。" : "API Key 已加密儲存。");
 }

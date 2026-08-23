@@ -64,10 +64,9 @@ set(INSTALLER_SOURCES
     src/installer/InstallerWorker.cpp
     src/installer/PaperPurpurDownloader.h
     src/installer/PaperPurpurDownloader.cpp
-   src/installer/SpigotBuildToolsRunner.cpp  # 請確保路徑正確
     src/installer/SpigotBuildToolsRunner.h
+    src/installer/SpigotBuildToolsRunner.cpp
 )
-
 
 # ---------------------------------------------------------------------------
 # Network (Modrinth / CurseForge / 整合包匯入)
@@ -79,6 +78,16 @@ set(NETWORK_SOURCES
     src/network/CurseForgeApi.cpp
     src/network/ModpackImporter.h
     src/network/ModpackImporter.cpp
+    src/network/TailscaleHelper.h
+    src/network/TailscaleHelper.cpp
+)
+
+# ---------------------------------------------------------------------------
+# Internationalization (i18n) - 多語言支援
+# ---------------------------------------------------------------------------
+set(I18N_SOURCES
+    src/i18n/LanguageManager.h
+    src/i18n/LanguageManager.cpp
 )
 
 # ---------------------------------------------------------------------------
@@ -109,6 +118,8 @@ set(UI_SOURCES
     src/ui/WorldManagementPage.cpp
     src/ui/BanListPage.h
     src/ui/BanListPage.cpp
+    src/ui/SettingsDialog.h
+    src/ui/SettingsDialog.cpp
 )
 
 set(APP_SOURCES
@@ -135,6 +146,7 @@ add_executable(MCServerManager WIN32
     ${INSTALLER_SOURCES}
     ${NETWORK_SOURCES}
     ${UI_SOURCES}
+    ${I18N_SOURCES}
     resources/resources.qrc
 )
 

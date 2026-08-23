@@ -2,6 +2,7 @@
 #include <QMainWindow>
 #include <QTabWidget>
 #include <QLineEdit>
+#include "i18n/LanguageManager.h"
 #include "core/ServerDirectoryManager.h"
 #include "core/ServerProcessManager.h"
 #include "network/CurseForgeApi.h"
@@ -36,9 +37,11 @@ private slots:
     void onPauseResumeToggled(const QString &serverId, bool doPause);
     void onDeleteServer(const QString &serverId);
     void onSettingsClicked();
+    void onLanguageChanged(LanguageManager::Language language);
 
 private:
     void setupUi();
+    void retranslateUi();
     void refreshServerList();
     void refreshCurrentDashboard();
     void loadCurseForgeApiKey();

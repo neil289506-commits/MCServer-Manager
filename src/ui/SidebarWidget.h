@@ -2,6 +2,7 @@
 #include <QWidget>
 #include <QListWidget>
 #include <QPushButton>
+#include <QLabel>
 #include <QVector>
 #include "../core/ServerInstance.h"
 
@@ -14,6 +15,7 @@ public:
     explicit SidebarWidget(QWidget *parent = nullptr);
 
     void setServerList(const QVector<ServerInstance> &servers);
+    void retranslateUi();
 
 signals:
     void createServerClicked();
@@ -22,6 +24,7 @@ signals:
     void refreshClicked();
 
 private:
+    QLabel *m_titleLabel = nullptr;
     QListWidget *m_list = nullptr;
     QPushButton *m_createBtn = nullptr;
     QPushButton *m_refreshBtn = nullptr;

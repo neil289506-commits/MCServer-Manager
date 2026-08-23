@@ -14,4 +14,8 @@
         <file alias="bukkit.png">icons/bukkit.png</file>
         <file alias="unknown.png">icons/unknown.png</file>
     </qresource>
+    <qresource prefix="/translations">
+        <file alias="zh_TW.json">translations/zh_TW.json</file>
+        <file alias="en_US.json">translations/en_US.json</file>
+    </qresource>
 </RCC>

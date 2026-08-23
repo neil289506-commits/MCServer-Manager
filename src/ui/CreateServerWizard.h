@@ -31,6 +31,7 @@ private slots:
     void onBrowseJava();
     void onVersionsReady(ModloaderType type, const QList<ModloaderVersion> &versions);
     void onGameVersionsReady(ModloaderType type, const QStringList &mcVersions);
+    void onImportBuiltJarClicked(); // 「我已完成建置，選擇 jar」按鈕
 
 private:
     void populateLoaderCombo();
@@ -58,9 +59,12 @@ private:
     QPushButton    *m_javaBtn;
     QLabel         *m_pathPreview;
     QPushButton    *m_createBtn;
+    QPushButton    *m_importJarBtn = nullptr; // Spigot/Bukkit 專用，其餘流程隱藏
     QProgressBar   *m_progressBar;
     QPlainTextEdit *m_logView;
     QLabel         *m_doneLabel;   // 安裝完成大字提示
+
+    QString m_pendingSpigotServerDir; // 記住目前這輪 Spigot/Bukkit 流程要匯入到哪個資料夾
 
     QMap<ModloaderType, QList<ModloaderVersion>> m_versionCache;
     QMap<ModloaderType, QStringList> m_gameVersionCache;

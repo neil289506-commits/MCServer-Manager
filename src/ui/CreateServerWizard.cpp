@@ -83,9 +83,18 @@ CreateServerWizard::CreateServerWizard(ServerDirectoryManager *dirManager, QWidg
     m_createBtn = new QPushButton("建立並下載", this);
     m_createBtn->setObjectName("PrimaryButton");
     connect(m_createBtn, &QPushButton::clicked, this, &CreateServerWizard::onCreateClicked);
+
+    // 只有 Spigot/Bukkit 流程用得到：使用者在外部的 BuildTools 主控台
+    // 視窗或瀏覽器裡把 jar 弄好之後，回來按這顆才會跳出檔案選擇視窗。
+    // 平常（其他載入器）隱藏起來，onLoaderChanged 會依選擇切換顯示狀態。
+    m_importJarBtn = new QPushButton("我已完成建置，選擇 jar...", this);
+    m_importJarBtn->setVisible(false);
+    connect(m_importJarBtn, &QPushButton::clicked, this, &CreateServerWizard::onImportBuiltJarClicked);
+
     auto *cancelBtn = new QPushButton("關閉", this);
     connect(cancelBtn, &QPushButton::clicked, this, &QDialog::reject);
     btnRow->addStretch();
+    btnRow->addWidget(m_importJarBtn);
     btnRow->addWidget(cancelBtn);
     btnRow->addWidget(m_createBtn);
     layout->addLayout(btnRow);
@@ -203,6 +212,12 @@ void CreateServerWizard::onLoaderChanged(int)
     m_gameVersionCombo->clear();
     m_loaderVersionCombo->clear();
 
+    // 「我已完成建置」按鈕只在 Spigot/Bukkit 流程有意義，切去其他載入器
+    // 就藏起來，同時把上一輪殘留的匯入目標路徑清掉避免誤用。
+    const bool isSpigotFamily = (loader == ModloaderType::Spigot || loader == ModloaderType::Bukkit);
+    m_importJarBtn->setVisible(isSpigotFamily);
+    if (!isSpigotFamily) m_pendingSpigotServerDir.clear();
+
     switch (loader) {
     case ModloaderType::Vanilla:
         m_loaderVersionCombo->setEnabled(false);
@@ -251,10 +266,11 @@ void CreateServerWizard::onLoaderChanged(int)
         m_loaderVersionCombo->setEnabled(false);
         m_gameVersionCombo->setEditable(true);
         m_gameVersionCombo->addItem("1.21.1");
-        appendLog(QStringLiteral(
-            "%1 沒有官方預編譯 jar 可下載，需要在本機用 BuildTools 現場編譯，"
-            "請確認電腦已安裝 git，且 java 版本跟目標 Minecraft 版本相容。")
-            .arg(modloaderName(loader)));
+        appendLog(loader == ModloaderType::Bukkit
+            ? QStringLiteral("Bukkit 會開啟瀏覽器前往 getbukkit.org，下載完成後回來按「我已完成建置」選擇 jar。")
+            : QStringLiteral("Spigot 沒有官方預編譯 jar，需要在本機用 BuildTools 現場編譯，"
+                              "請確認電腦已安裝 git，且 java 版本跟目標 Minecraft 版本相容，"
+                              "編譯視窗跳出來後請耐心等它跑完，完成後回來按「我已完成建置」選擇 jar。"));
         break;
     default: break;
     }
@@ -334,18 +350,58 @@ void CreateServerWizard::runSpigotBuildToolsFlow(const QString &serverDir)
     const QString mcVer = m_gameVersionCombo->currentText();
     const QString javaPath = m_javaPathEdit->text().trimmed();
 
-    connect(m_buildToolsRunner, &SpigotBuildToolsRunner::progressMessage,
+    // 記住這一輪要匯入到哪個資料夾——使用者去外部視窗/瀏覽器忙的這段
+    // 期間，精靈本身還開著，等他按下「我已完成建置」時要用得到。
+    m_pendingSpigotServerDir = serverDir;
+
+    connect(m_buildToolsRunner, &SpigotBuildToolsRunner::statusMessage,
             this, &CreateServerWizard::appendLog, Qt::UniqueConnection);
-    connect(m_buildToolsRunner, &SpigotBuildToolsRunner::progressPercent, this,
-        [this](int p){ if(p<0)m_progressBar->setRange(0,0); else{m_progressBar->setRange(0,100);m_progressBar->setValue(p);} },
-        Qt::UniqueConnection);
-    connect(m_buildToolsRunner, &SpigotBuildToolsRunner::buildFinished, this,
-        [this, serverDir](bool ok, const QString &jar, const QString &err){
-            if (!ok){ setBusy(false); appendLog("[錯誤] "+err); QMessageBox::warning(this,"編譯失敗",err); return; }
-            appendLog("編譯完成："+jar);
+
+    connect(m_buildToolsRunner, &SpigotBuildToolsRunner::builderLaunchFailed, this,
+        [this](const QString &err){
+            setBusy(false);
+            appendLog("[錯誤] " + err);
+            QMessageBox::warning(this, "無法開啟建置器", err);
+        }, Qt::UniqueConnection);
+
+    connect(m_buildToolsRunner, &SpigotBuildToolsRunner::builderLaunched, this,
+        [this](){
+            // 建置器（BuildTools 視窗或瀏覽器）已經開了，接下來是使用者自己
+            // 的事，精靈這邊不用再顯示忙碌狀態擋住整個介面，只留提示跟
+            // 匯入按鈕給使用者，讓他弄完再回來按。
+            setBusy(false);
+            m_progressBar->setRange(0, 1);
+            m_progressBar->setValue(0);
+            appendLog("建置器視窗已開啟，完成後請回來按「我已完成建置，選擇 jar...」。");
+        }, Qt::UniqueConnection);
+
+    m_progressBar->setRange(0, 0); // 下載 BuildTools.jar 這一小段仍顯示忙碌動畫
+    m_buildToolsRunner->start(loader, mcVer, javaPath);
+}
+
+void CreateServerWizard::onImportBuiltJarClicked()
+{
+    if (m_pendingSpigotServerDir.isEmpty()) {
+        QMessageBox::information(this, "提示", "請先按「建立並下載」開始流程。");
+        return;
+    }
+
+    const auto loader = static_cast<ModloaderType>(m_loaderCombo->currentData().toInt());
+    const QString mcVer = m_gameVersionCombo->currentText();
+    const QString serverDir = m_pendingSpigotServerDir;
+
+    connect(m_buildToolsRunner, &SpigotBuildToolsRunner::importFinished, this,
+        [this, serverDir](const QString &jar){
+            appendLog("已匯入：" + jar);
             verifyAndFinish(serverDir);
         }, Qt::UniqueConnection);
-    m_buildToolsRunner->build(loader, mcVer, serverDir, javaPath);
+
+    connect(m_buildToolsRunner, &SpigotBuildToolsRunner::importFailed, this,
+        [this](const QString &err){
+            appendLog("[錯誤] " + err);
+        }, Qt::UniqueConnection);
+
+    m_buildToolsRunner->importBuiltJar(loader, mcVer, serverDir, this);
 }
 
 void CreateServerWizard::verifyAndFinish(const QString &serverDir)

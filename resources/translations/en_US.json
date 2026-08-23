@@ -1,0 +1,161 @@
+{
+  "App": {
+    "Title": "MC Server Manager",
+    "NewServer": "New Server",
+    "About": "About"
+  },
+  "Dashboard": {
+    "Title": "Dashboard",
+    "StartServer": "Start Server",
+    "StopServer": "Stop Server",
+    "PauseServer": "Pause Server",
+    "ResumeServer": "Resume Server",
+    "CopyIP": "Copy IP",
+    "OpenFolder": "Open Folder",
+    "Status": "Status",
+    "Online": "Online",
+    "Offline": "Offline",
+    "Running": "Running",
+    "Stopped": "Stopped"
+  },
+  "Console": {
+    "Title": "Console",
+    "SendCommand": "Send Command",
+    "ClearLog": "Clear Log"
+  },
+  "Properties": {
+    "Title": "Properties Editor",
+    "ServerName": "Server Name",
+    "GameMode": "Game Mode",
+    "Difficulty": "Difficulty",
+    "MaxPlayers": "Max Players",
+    "Port": "Port",
+    "MOTD": "MOTD",
+    "Save": "Save",
+    "Cancel": "Cancel"
+  },
+  "ContentBrowser": {
+    "Mods": "Mods",
+    "ResourcePacks": "Resource Packs",
+    "Datapacks": "Datapacks",
+    "Search": "Search",
+    "Platform": "Platform",
+    "Download": "Download",
+    "Enable": "Enable",
+    "Disable": "Disable",
+    "Delete": "Delete",
+    "Downloading": "Downloading...",
+    "Downloaded": "Downloaded"
+  },
+  "WorldManager": {
+    "Title": "World Manager",
+    "SwapWorld": "Swap World",
+    "GenerateNew": "Generate New World",
+    "OpenFolder": "Open World Folder",
+    "ImportWorld": "Import World"
+  },
+  "PlayerManager": {
+    "Title": "Player Manager",
+    "OnlinePlayers": "Online Players",
+    "Whitelist": "Whitelist",
+    "Operators": "Operators",
+    "Name": "Name",
+    "UUID": "UUID",
+    "Add": "Add",
+    "Remove": "Remove",
+    "Refresh": "Refresh"
+  },
+  "BanList": {
+    "Title": "Ban List",
+    "PlayerBans": "Player Bans",
+    "IPBans": "IP Bans",
+    "Reason": "Reason",
+    "Until": "Until",
+    "Pardon": "Pardon"
+  },
+  "BackupManager": {
+    "Title": "Backup Manager",
+    "CreateBackup": "Create Backup",
+    "RestoreBackup": "Restore Backup",
+    "DeleteBackup": "Delete Backup",
+    "BackupList": "Backup List",
+    "Date": "Date",
+    "Size": "Size"
+  },
+  "Performance": {
+    "Title": "Performance Monitor",
+    "CPU": "CPU Usage",
+    "Memory": "Memory Usage",
+    "Percent": "%"
+  },
+  "CreateWizard": {
+    "Title": "Create New Server",
+    "SelectCore": "Select Server Core",
+    "SelectVersion": "Select Game Version",
+    "ServerName": "Server Name",
+    "JavaPath": "Java Path",
+    "BrowseJava": "Browse...",
+    "Create": "Create & Download",
+    "Cancel": "Cancel",
+    "CreationFailed": "Creation Failed",
+    "BuildToolsComplete": "I've finished building — select the jar..."
+  },
+  "Settings": {
+    "Title": "Settings",
+    "Language": "Language",
+    "APIKey": "CurseForge API Key",
+    "Save": "Save",
+    "Cancel": "Cancel"
+  },
+  "Legacy": {
+    "ServerBackup": "Server Backup",
+    "BackupFiles": "Backup Files:",
+    "Restore": "Restore",
+    "Error": "Error",
+    "NoServer": "No server selected",
+    "Search": "Search",
+    "Refresh": "Refresh",
+    "Delete": "Delete",
+    "PlayerBans": "Player Bans",
+    "IPBans": "IP Bans",
+    "OnlinePlayers": "Online Players",
+    "Whitelist": "Whitelist",
+    "Operators": "Operators",
+    "Save": "Save",
+    "Cancel": "Cancel",
+    "Send": "Send",
+    "Platform": "Platform:",
+    "MatchingFiles": "Matching files:",
+    "DownloadToServer": "Download to server",
+    "Installed": "Installed",
+    "EnableDisable": "Enable/Disable",
+    "BulkImport": "Bulk import...",
+    "ServerPath": "Path:",
+    "Stopped": "Stopped",
+    "Paused": "Paused",
+    "Running": "Running",
+    "WorldFiles": "Files",
+    "ChooseZip": "Choose zip and replace world...",
+    "OpenWorldFolder": "Open world folder",
+    "GenerateWorld": "Generate new world",
+    "Browse": "Browse...",
+    "Close": "Close"
+  },
+  "Common": {
+    "Refresh": "Refresh",
+    "Yes": "Yes",
+    "No": "No",
+    "OK": "OK",
+    "Close": "Close",
+    "Error": "Error",
+    "Success": "Success",
+    "Warning": "Warning",
+    "Information": "Information",
+    "Loading": "Loading...",
+    "Saving": "Saving...",
+    "Delete": "Delete",
+    "Edit": "Edit",
+    "Copy": "Copy",
+    "Paste": "Paste"
+  }
+}

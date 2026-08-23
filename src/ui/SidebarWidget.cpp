@@ -1,4 +1,5 @@
 #include "SidebarWidget.h"
+#include "i18n/LanguageManager.h"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -14,8 +15,8 @@ SidebarWidget::SidebarWidget(QWidget *parent) : QWidget(parent)
     layout->setSpacing(12);
 
     auto *titleRow = new QHBoxLayout();
-    auto *title = new QLabel("MC Server Manager", this);
-    title->setObjectName("SidebarTitle");
+    m_titleLabel = new QLabel(this);
+    m_titleLabel->setObjectName("SidebarTitle");
     m_refreshBtn = new QPushButton(this);
     m_refreshBtn->setObjectName("IconButton");
     m_refreshBtn->setIcon(style()->standardIcon(QStyle::SP_BrowserReload));
@@ -23,11 +24,11 @@ SidebarWidget::SidebarWidget(QWidget *parent) : QWidget(parent)
     m_refreshBtn->setToolTip("刷新伺服器清單");
     m_refreshBtn->setCursor(Qt::PointingHandCursor);
     connect(m_refreshBtn, &QPushButton::clicked, this, &SidebarWidget::refreshClicked);
-    titleRow->addWidget(title, 1);
+    titleRow->addWidget(m_titleLabel, 1);
     titleRow->addWidget(m_refreshBtn);
     layout->addLayout(titleRow);
 
-    m_createBtn = new QPushButton("＋ 新增伺服器", this);
+    m_createBtn = new QPushButton(this);
     m_createBtn->setObjectName("PrimaryButton");
     connect(m_createBtn, &QPushButton::clicked, this, &SidebarWidget::createServerClicked);
     layout->addWidget(m_createBtn);
@@ -39,9 +40,21 @@ SidebarWidget::SidebarWidget(QWidget *parent) : QWidget(parent)
     });
     layout->addWidget(m_list, 1);
 
-    m_settingsBtn = new QPushButton("⚙ 設定", this);
+    m_settingsBtn = new QPushButton(this);
     connect(m_settingsBtn, &QPushButton::clicked, this, &SidebarWidget::settingsClicked);
     layout->addWidget(m_settingsBtn);
+
+    connect(&LanguageManager::instance(), &LanguageManager::languageChanged,
+            this, [this](LanguageManager::Language) { retranslateUi(); });
+    retranslateUi();
+}
+
+void SidebarWidget::retranslateUi()
+{
+    m_titleLabel->setText(TR("App.Title"));
+    m_createBtn->setText(TR("App.NewServer"));
+    m_refreshBtn->setToolTip(TR("Common.Refresh"));
+    m_settingsBtn->setText(TR("Settings.Title"));
 }
 
 void SidebarWidget::setServerList(const QVector<ServerInstance> &servers)

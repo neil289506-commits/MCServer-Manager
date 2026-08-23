@@ -1,5 +1,6 @@
 #include "DashboardPage.h"
 #include "EulaDialog.h"
+#include "../network/TailscaleHelper.h"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QStyle>
@@ -57,13 +58,49 @@ DashboardPage::DashboardPage(QWidget *parent) : QWidget(parent)
 
     m_copyIpBtn = new QPushButton("複製 IP", this);
     connect(m_copyIpBtn, &QPushButton::clicked, this, [this]() {
-        QString ip = "127.0.0.1";
+        // 區域網路 IP 當保底方案——不管 Tailscale 有沒有裝、有沒有連線，
+        // 這組都算得出來，確保按鈕永遠有東西可以複製，不會什麼都沒做。
+        QString localIp = "127.0.0.1";
         for (const auto &addr : QNetworkInterface::allAddresses())
             if (addr.protocol() == QAbstractSocket::IPv4Protocol && !addr.isLoopback())
-                { ip = addr.toString(); break; }
-        const QString full = ip + ":" + QString::number(m_current.port);
-        QGuiApplication::clipboard()->setText(full);
-        QMessageBox::information(this, "已複製", "已複製：" + full);
+                { localIp = addr.toString(); break; }
+        const QString localFull = localIp + ":" + QString::number(m_current.port);
+
+        const TailscaleHelper::Result ts = TailscaleHelper::getTailscaleIPv4();
+
+        if (ts.connected) {
+            // 最理想的情況：Tailscale 已安裝且連線中，直接給對方這組位址，
+            // 只要對方也在同一個 tailnet 裡就能連，完全不用碰路由器設定。
+            const QString full = ts.ip + ":" + QString::number(m_current.port);
+            QGuiApplication::clipboard()->setText(full);
+            QMessageBox::information(this, "已複製 Tailscale IP",
+                "已複製：" + full + "\n\n對方只要也加入你的 Tailscale 網路就能直接連線，不需要另外設定連接埠轉發。");
+            return;
+        }
+
+        if (ts.installed) {
+            // 裝了但沒連線（例如還沒登入）：先給區網 IP 保底，順便提醒
+            // 使用者把 Tailscale 接上，下次點才能直接拿到可跨網路使用的位址。
+            QGuiApplication::clipboard()->setText(localFull);
+            QMessageBox::information(this, "已複製區域網路 IP",
+                "已複製：" + localFull + "\n\n偵測到 Tailscale 已安裝但目前未連線："
+                + ts.errorMessage + "\n請開啟 Tailscale 並登入後再試一次，即可改用不用轉接連接埠的 Tailscale IP。");
+            return;
+        }
+
+        // 完全沒裝：一樣先給區網 IP 保底，並建議安裝 Tailscale——
+        // 用 Yes/No 對話框讓使用者可以直接點開下載頁，不用自己找網址。
+        QGuiApplication::clipboard()->setText(localFull);
+        const auto choice = QMessageBox::question(this, "建議安裝 Tailscale",
+            "已複製區域網路 IP：" + localFull + "\n\n"
+            "這組 IP 只能在同一個區域網路（同一個 Wi-Fi/路由器）內連線；"
+            "如果朋友在外部網路，需要自行設定路由器的連接埠轉發（Port Forwarding），設定較麻煩且有安全疑慮。\n\n"
+            "建議安裝 Tailscale：裝好登入後，複製 IP 會自動改用 Tailscale 位址，"
+            "對方只要也加入同一個網路就能直接連線，不用碰路由器。\n\n"
+            "要現在前往下載頁嗎？",
+            QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes);
+        if (choice == QMessageBox::Yes)
+            QDesktopServices::openUrl(QUrl("https://tailscale.com/download"));
     });
 
     m_openFolderBtn = new QPushButton("📁 開啟資料夾", this);
