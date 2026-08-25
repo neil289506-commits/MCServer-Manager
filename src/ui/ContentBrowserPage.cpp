@@ -1,4 +1,5 @@
 #include "ContentBrowserPage.h"
+#include "../utils/NestedZipExtractor.h"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QHeaderView>
@@ -449,12 +450,23 @@ void ContentBrowserPage::onBulkImport()
         QMessageBox::warning(this, "錯誤", "請先在左側選擇一個伺服器"); return;
     }
 
-    // 根據類型決定篩選器
+    // 根據類型決定篩選器與目標
     QString filter;
+    NestedZipExtractor::TargetType zipTarget;
+    
     switch (m_type) {
-    case ContentType::Mod:          filter = "Mod 檔案 (*.jar)";          break;
-    case ContentType::ResourcePack: filter = "資源包 (*.zip)";             break;
-    case ContentType::Datapack:     filter = "資料包 (*.zip)";             break;
+    case ContentType::Mod:
+        filter = "Mod 檔案 (*.jar)";
+        zipTarget = NestedZipExtractor::TargetType::ResourcePack; // 不會用到
+        break;
+    case ContentType::ResourcePack:
+        filter = "資源包 (*.zip *.zip.off)";
+        zipTarget = NestedZipExtractor::TargetType::ResourcePack;
+        break;
+    case ContentType::Datapack:
+        filter = "資料包 (*.zip *.zip.off)";
+        zipTarget = NestedZipExtractor::TargetType::Datapack;
+        break;
     }
 
     const QStringList files = QFileDialog::getOpenFileNames(
@@ -464,16 +476,54 @@ void ContentBrowserPage::onBulkImport()
     const QString folder = contentFolder();
     QDir().mkpath(folder);
 
-    int ok = 0, skip = 0;
+    int ok = 0, skip = 0, corrupted = 0;
+    
     for (const QString &src : files) {
         const QString filename = QFileInfo(src).fileName();
-        const QString dest     = folder + "/" + filename;
-        if (QFile::exists(dest)) { ++skip; continue; }
-        if (QFile::copy(src, dest)) ++ok;
+        const QString dest = folder + "/" + filename;
+        
+        if (QFile::exists(dest)) { 
+            ++skip; 
+            continue; 
+        }
+
+        // Mod 直接複製
+        if (m_type == ContentType::Mod) {
+            if (QFile::copy(src, dest)) ++ok;
+            continue;
+        }
+
+        // 資源包／資料包：嵌套解壓支援
+        QString extractError;
+        const QString extractedPath = NestedZipExtractor::extractUntilFound(
+            src, zipTarget, &extractError);
+
+        if (extractedPath.isEmpty()) {
+            ++corrupted;
+            QMessageBox::warning(this, "檔案損毀", 
+                QString("無法處理 %1：\n%2").arg(filename, extractError));
+            continue;
+        }
+
+        // 複製解壓結果
+        if (QFile::copy(extractedPath, dest)) {
+            ++ok;
+        }
     }
 
-    QMessageBox::information(this, "匯入完成",
-        QString("成功匯入 %1 個檔案，跳過 %2 個（已存在）").arg(ok).arg(skip));
+    QString message;
+    if (corrupted > 0) {
+        message = QString("批量匯入完成\n"
+                          "成功: %1 個\n"
+                          "跳過: %2 個（已存在）\n"
+                          "損毀: %3 個（無法解壓或缺少標記檔案）")
+                          .arg(ok).arg(skip).arg(corrupted);
+        QMessageBox::warning(this, "匯入完成（含錯誤）", message);
+    } else {
+        message = QString("成功匯入 %1 個檔案，跳過 %2 個（已存在）").arg(ok).arg(skip);
+        QMessageBox::information(this, "匯入完成", message);
+    }
+
     refreshInstalledList();
 }
 
