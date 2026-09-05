@@ -46,12 +46,47 @@ ConsolePanel::ConsolePanel(QWidget *parent) : QWidget(parent)
     layout->addWidget(cmdBar);
 }
 
-void ConsolePanel::appendLine(const QString &, const QString &line)
+void ConsolePanel::appendLine(const QString &serverId, const QString &line)
 {
-    m_log->appendPlainText(line);
+    const QString trimmed = line.trimmed();
+    if (trimmed.isEmpty()) return;
+    m_serverLogs[serverId].append(trimmed);
+    while (m_serverLogs[serverId].size() > 5000) {
+        m_serverLogs[serverId].removeFirst();
+    }
+    if (serverId != m_activeServerId) {
+        return;
+    }
+    m_log->appendPlainText(trimmed);
 }
 
 void ConsolePanel::clear()
 {
+    clearServer(m_activeServerId);
+}
+
+void ConsolePanel::clearServer(const QString &serverId)
+{
+    if (serverId.isEmpty()) return;
+    m_serverLogs.remove(serverId);
+    if (serverId == m_activeServerId) {
+        m_log->clear();
+    }
+}
+
+void ConsolePanel::setActiveServer(const QString &serverId)
+{
+    if (m_activeServerId == serverId) return;
+    m_activeServerId = serverId;
+    renderActiveServerLog();
+}
+
+void ConsolePanel::renderActiveServerLog()
+{
     m_log->clear();
+    if (m_activeServerId.isEmpty()) return;
+    const QStringList lines = m_serverLogs.value(m_activeServerId);
+    for (const QString &line : lines) {
+        m_log->appendPlainText(line);
+    }
 }

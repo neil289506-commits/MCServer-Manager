@@ -82,6 +82,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
 
     connect(m_procManager, &ServerProcessManager::stopped, this,
         [this](const QString &id, int) {
+            m_console->clearServer(id);
             if (id == m_currentServerId) refreshCurrentDashboard();
         });
 }
@@ -239,6 +240,7 @@ void MainWindow::onCreateServerRequested()
 void MainWindow::onServerSelected(const QString &serverId)
 {
     m_currentServerId = serverId;
+    m_console->setActiveServer(serverId);
     for (const auto &s : m_dirManager->cachedServers()) {
         if (s.rootDir != serverId) continue;
         const bool running = m_procManager->isRunning(s.rootDir);
