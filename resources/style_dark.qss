@@ -1,0 +1,399 @@
+/* ===================================================================
+   MC Server Manager — Fluent Design + Apple 毛玻璃融合主題
+   設計語言：macOS Big Sur 的留白節奏與精緻圓角，疊上 Windows 11
+   Fluent 的 Mica/Acrylic 半透明材質層次與藍色 Accent 互動回饋。
+   全部用半透明 rgba 疊層 + 邊框光暈模擬毛玻璃質感（Qt Widgets 沒有
+   原生模糊背景 API，這是純 QSS 環境下最接近的實作方式）。
+=================================================================== */
+
+* {
+    font-family: "Microsoft JhengHei UI", "Microsoft JhengHei", "Segoe UI", sans-serif;
+    outline: none;
+}
+
+QMainWindow, QWidget {
+    /* alpha 224（不是 255 全不透明）：main.cpp 用 NativeBackdrop 套上
+       Windows 11 的 Acrylic 系統背板時，這層半透明底色才不會整個蓋掉
+       DWM 算出來的模糊效果。Windows 10 或更舊版本 NativeBackdrop::apply
+       會直接失敗跳過，畫面上看起來就是這層半透明深色鋪滿整個視窗，
+       依然是完整可讀的深色主題，不會露出桌面而看起來像破圖。 */
+    background-color: rgba(21, 23, 28, 224);
+    color: #f2f2f7;
+}
+
+/* ---------- Sidebar：深色毛玻璃卡片 ---------- */
+#SidebarWidget {
+    background: rgba(22, 25, 32, 235);
+    border-right: 1px solid rgba(255, 255, 255, 14);
+}
+
+#SidebarTitle {
+    font-size: 17px;
+    font-weight: 700;
+    color: #ffffff;
+    letter-spacing: 0.2px;
+    padding: 2px 0 10px 0;
+}
+
+#ServerList {
+    background: transparent;
+    border: none;
+}
+#ServerList::item {
+    padding: 11px 12px;
+    border-radius: 10px;
+    margin-bottom: 3px;
+    color: #d8dae0;
+}
+#ServerList::item:hover {
+    background: rgba(255, 255, 255, 20);
+}
+#ServerList::item:selected {
+    background: rgba(10, 132, 255, 60);
+    border: 1px solid rgba(10, 132, 255, 90);
+    color: #ffffff;
+}
+
+/* ---------- Dashboard ---------- */
+#DashboardPage {
+    background: #17191f;
+}
+#DashboardTitle {
+    font-size: 24px;
+    font-weight: 700;
+    color: #ffffff;
+    letter-spacing: 0.2px;
+}
+#DashboardInfo {
+    font-size: 13px;
+    color: rgba(235, 235, 245, 150);
+}
+#StatusBadge {
+    font-size: 12px;
+    font-weight: 600;
+    padding: 5px 12px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 16);
+    color: rgba(235, 235, 245, 150);
+    max-width: 110px;
+}
+#StatusBadge[running="true"] {
+    background: rgba(48, 209, 88, 40);
+    border: 1px solid rgba(48, 209, 88, 90);
+    color: #30d158;
+}
+
+/* ---------- Console：毛玻璃終端機 ---------- */
+#ConsolePanel {
+    background: rgba(10, 11, 14, 245);
+}
+#ConsoleLog {
+    background: rgba(10, 11, 14, 245);
+    color: #d4d4dc;
+    border: none;
+    font-family: "Cascadia Code", "Consolas", monospace;
+    font-size: 12px;
+    padding: 10px;
+}
+#ConsoleInput {
+    background: rgba(255, 255, 255, 10);
+    border: none;
+    border-top: 1px solid rgba(255, 255, 255, 14);
+    color: #f2f2f7;
+    padding: 11px 14px;
+    font-family: "Cascadia Code", "Consolas", monospace;
+}
+
+/* ---------- 一般卡片區塊（供各分頁的分區容器使用）---------- */
+QFrame#card, QFrame#panel {
+    background: rgba(35, 39, 51, 210);
+    border: 1px solid rgba(255, 255, 255, 18);
+    border-radius: 14px;
+    padding: 14px;
+}
+QFrame#card:hover {
+    background: rgba(45, 50, 65, 225);
+    border: 1px solid rgba(10, 132, 255, 45);
+}
+
+/* ---------- 按鈕：Fluent 互動回饋 ---------- */
+QPushButton {
+    background: rgba(255, 255, 255, 12);
+    border: 1px solid rgba(255, 255, 255, 20);
+    border-radius: 9px;
+    padding: 9px 17px;
+    color: #f2f2f7;
+    font-weight: 500;
+}
+QPushButton:hover {
+    background: rgba(255, 255, 255, 22);
+    border: 1px solid rgba(255, 255, 255, 32);
+}
+QPushButton:pressed {
+    background: rgba(255, 255, 255, 15);
+    border: 1px solid rgba(255, 255, 255, 24);
+}
+QPushButton:disabled {
+    color: rgba(255, 255, 255, 45);
+    background: rgba(255, 255, 255, 6);
+    border: 1px solid rgba(255, 255, 255, 10);
+}
+
+/* 主要按鈕：蘋果系統藍 Accent */
+#PrimaryButton {
+    background: rgba(10, 132, 255, 100);
+    border: 1px solid rgba(10, 132, 255, 70);
+    color: #ffffff;
+    font-weight: 600;
+}
+#PrimaryButton:hover {
+    background: rgba(10, 132, 255, 140);
+    border: 1px solid rgba(10, 132, 255, 110);
+}
+#PrimaryButton:pressed {
+    background: rgba(10, 132, 255, 85);
+}
+
+#IconButton {
+    padding: 0px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 10);
+}
+#IconButton:hover {
+    background: rgba(255, 255, 255, 20);
+}
+
+/* ---------- 輸入框 ---------- */
+QLineEdit, QComboBox, QPlainTextEdit, QTextEdit, QSpinBox {
+    background: rgba(0, 0, 0, 55);
+    border: 1px solid rgba(255, 255, 255, 20);
+    border-radius: 9px;
+    padding: 9px 12px;
+    color: #f2f2f7;
+    selection-background-color: rgba(10, 132, 255, 90);
+}
+QLineEdit:focus, QComboBox:focus, QPlainTextEdit:focus, QTextEdit:focus, QSpinBox:focus {
+    border: 2px solid rgba(10, 132, 255, 90);
+    background: rgba(10, 30, 60, 75);
+    padding: 8px 11px;
+}
+QLineEdit::placeholder {
+    color: rgba(255, 255, 255, 55);
+}
+
+QComboBox::drop-down {
+    subcontrol-origin: padding;
+    subcontrol-position: top right;
+    width: 28px;
+    border-left: 1px solid rgba(255, 255, 255, 16);
+    background: rgba(255, 255, 255, 8);
+    border-top-right-radius: 9px;
+    border-bottom-right-radius: 9px;
+}
+QComboBox::down-arrow {
+    image: none;
+    width: 0;
+    height: 0;
+    border-left: 5px solid transparent;
+    border-right: 5px solid transparent;
+    border-top: 6px solid rgba(255, 255, 255, 210);
+    margin-right: 10px;
+}
+QComboBox::down-arrow:on {
+    border-top: 6px solid #0a84ff;
+}
+QComboBox QAbstractItemView {
+    background: rgba(20, 23, 30, 235);
+    border: 1px solid rgba(255, 255, 255, 18);
+    border-radius: 10px;
+    selection-background-color: rgba(10, 132, 255, 90);
+    selection-color: #ffffff;
+    color: #f2f2f7;
+    outline: none;
+    padding: 4px;
+}
+
+/* ---------- CheckBox ---------- */
+QCheckBox {
+    color: #f2f2f7;
+    spacing: 9px;
+}
+QCheckBox::indicator {
+    width: 18px;
+    height: 18px;
+    border-radius: 5px;
+    border: 1px solid rgba(255, 255, 255, 30);
+    background: rgba(255, 255, 255, 8);
+}
+QCheckBox::indicator:hover {
+    background: rgba(255, 255, 255, 16);
+    border: 1px solid rgba(255, 255, 255, 42);
+}
+QCheckBox::indicator:checked {
+    background: rgba(10, 132, 255, 100);
+    border: 1px solid rgba(10, 132, 255, 85);
+}
+
+/* ---------- TabWidget：毛玻璃頁籤 ---------- */
+QTabWidget::pane {
+    border: 1px solid rgba(255, 255, 255, 14);
+    border-radius: 12px;
+    background: rgba(22, 25, 32, 200);
+    top: -1px;
+}
+QTabBar::tab {
+    background: rgba(255, 255, 255, 8);
+    color: rgba(235, 235, 245, 150);
+    padding: 9px 20px;
+    border: 1px solid rgba(255, 255, 255, 12);
+    border-bottom: none;
+    border-top-left-radius: 10px;
+    border-top-right-radius: 10px;
+    margin-right: 3px;
+}
+QTabBar::tab:selected {
+    background: rgba(10, 132, 255, 45);
+    color: #ffffff;
+    border: 1px solid rgba(10, 132, 255, 70);
+    border-bottom: none;
+}
+QTabBar::tab:hover:!selected {
+    background: rgba(255, 255, 255, 16);
+    color: #f2f2f7;
+}
+
+/* ---------- Table：毛玻璃資料表 ---------- */
+QTableWidget {
+    background: rgba(22, 25, 32, 200);
+    color: #f2f2f7;
+    gridline-color: rgba(255, 255, 255, 10);
+    border: 1px solid rgba(255, 255, 255, 14);
+    border-radius: 10px;
+}
+QTableWidget::item {
+    padding: 4px;
+}
+QTableWidget::item:selected {
+    background: rgba(10, 132, 255, 55);
+    color: #ffffff;
+}
+QTableWidget::item:alternate {
+    background: rgba(255, 255, 255, 5);
+}
+QHeaderView::section {
+    background: rgba(255, 255, 255, 10);
+    color: rgba(235, 235, 245, 160);
+    padding: 8px;
+    border: none;
+    border-bottom: 1px solid rgba(255, 255, 255, 14);
+    font-weight: 600;
+}
+
+/* ---------- ListWidget（通用）---------- */
+QListWidget {
+    background: transparent;
+    border: none;
+    outline: none;
+}
+QListWidget::item {
+    padding: 10px 10px;
+    border-radius: 9px;
+    margin: 2px 4px;
+}
+QListWidget::item:hover {
+    background: rgba(255, 255, 255, 12);
+}
+QListWidget::item:selected {
+    background: rgba(10, 132, 255, 65);
+    border: 1px solid rgba(10, 132, 255, 50);
+}
+
+/* ---------- ProgressBar ---------- */
+QProgressBar {
+    background: rgba(255, 255, 255, 12);
+    border: none;
+    border-radius: 7px;
+    height: 11px;
+    text-align: center;
+    color: transparent;
+}
+QProgressBar::chunk {
+    background: rgba(10, 132, 255, 130);
+    border-radius: 7px;
+}
+
+/* ---------- Splitter ---------- */
+QSplitter::handle {
+    background: rgba(255, 255, 255, 10);
+}
+QSplitter::handle:vertical {
+    height: 2px;
+}
+
+/* ---------- ScrollBar ---------- */
+QScrollBar:vertical {
+    background: transparent;
+    width: 10px;
+    margin: 0;
+}
+QScrollBar::handle:vertical {
+    background: rgba(255, 255, 255, 26);
+    border-radius: 5px;
+    min-height: 24px;
+    margin: 0 2px;
+}
+QScrollBar::handle:vertical:hover {
+    background: rgba(255, 255, 255, 38);
+}
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
+
+QScrollBar:horizontal {
+    background: transparent;
+    height: 10px;
+    margin: 0;
+}
+QScrollBar::handle:horizontal {
+    background: rgba(255, 255, 255, 26);
+    border-radius: 5px;
+    min-width: 24px;
+    margin: 2px 0;
+}
+QScrollBar::handle:horizontal:hover {
+    background: rgba(255, 255, 255, 38);
+}
+QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width: 0; }
+
+/* ---------- Menu ---------- */
+QMenu {
+    background: rgba(26, 29, 38, 245);
+    border: 1px solid rgba(255, 255, 255, 18);
+    border-radius: 10px;
+    padding: 5px 0;
+}
+QMenu::item {
+    padding: 8px 20px;
+    border-radius: 6px;
+    margin: 2px 5px;
+}
+QMenu::item:selected {
+    background: rgba(10, 132, 255, 75);
+}
+QMenu::separator {
+    height: 1px;
+    background: rgba(255, 255, 255, 14);
+    margin: 5px 8px;
+}
+
+/* ---------- 文字元件 ---------- */
+#SectionTitle {
+    font-size: 15px;
+    font-weight: 700;
+    color: #ffffff;
+    letter-spacing: 0.1px;
+    margin-bottom: 4px;
+}
+#PathPreview {
+    color: rgba(235, 235, 245, 130);
+    font-size: 11px;
+    padding-top: 4px;
+}
