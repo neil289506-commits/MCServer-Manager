@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>首頁 · MC Server Manager</title><link rel="icon" href="assets/logo.svg"><link rel="stylesheet" href="css/style.css"></head>
+<body><canvas id="bg" data-mode="grid"></canvas><div class="vignette"></div><div class="glow"></div>
+<nav><a class="logo" href="index.html"><img src="assets/logo.svg" alt="">MC Server Manager</a><a class="l on" href="index.html">首頁</a><a class="l" href="features.html">功能</a><a class="l" href="guide.html">使用 / 建置</a><a class="gh" href="https://github.com/neil289506-commits/mcserver-manager" target="_blank" rel="noopener">GitHub ↗</a></nav>
+<section class="hero"><span class="badge"><i></i>Minecraft 伺服器管理器 · Open Source</span>
+<h1>MC Server Manager<br>不碰指令列,<span class="g">管理所有 MC 伺服器</span></h1><p class="lead">Qt 6 / C++ Windows 桌面程式。建立、安裝、監控、備份,全部在一個毛玻璃視窗裡完成。</p>
+<div class="cta"><a class="btn p" href="https://github.com/neil289506-commits/mcserver-manager/releases" target="_blank" rel="noopener">⬇ 下載</a><a class="btn" href="guide.html">📖 使用說明</a><a class="btn" href="https://github.com/neil289506-commits/mcserver-manager" target="_blank" rel="noopener">★ GitHub</a></div>
+<div class="stats"><div><b>9</b><span>種伺服器核心</span></div><div><b>11</b><span>功能分頁</span></div><div><b>2</b><span>介面語言</span></div></div></section>
+<div class="marquee"><div><span>Vanilla</span><span>Fabric</span><span>Quilt</span><span>Forge</span><span>NeoForge</span><span>Paper</span><span>Purpur</span><span>Spigot</span><span>Bukkit</span><span>Tailscale</span><span>Acrylic</span><span>DPAPI</span><span>Vanilla</span><span>Fabric</span><span>Quilt</span><span>Forge</span><span>NeoForge</span><span>Paper</span><span>Purpur</span><span>Spigot</span><span>Bukkit</span><span>Tailscale</span><span>Acrylic</span><span>DPAPI</span></div></div>
+<section id="try"><h2 class="reveal">試玩:迷你儀表板</h2><p class="sub reveal">切換伺服器、啟動 / 停止,觀看主控台與效能曲線。</p>
+<div class="panel reveal" id="demo" style="padding:0;overflow:hidden">
+ <div style="display:flex;min-height:430px" id="win">
+  <aside style="width:170px;padding:16px;border-right:1px solid var(--line);background:rgba(0,0,0,.25)">
+   <div style="font-weight:800;margin-bottom:12px;color:var(--a)">🖥 Servers</div>
+   <div class="srv on" data-n="Survival-Fabric">▸ Survival-Fabric</div><div class="srv" data-n="Creative-Paper">▸ Creative-Paper</div><div class="srv" data-n="Modded-NeoForge">▸ Modded-NeoForge</div>
+   <div style="margin-top:14px;font-size:.8rem;color:var(--mut)">＋ New Server</div>
+  </aside>
+  <div style="flex:1;padding:20px;min-width:0">
+   <div id="mt" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;font-size:.78rem"></div>
+   <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="btn p" id="st" style="padding:9px 20px">▶ 啟動</button><button class="btn" id="ip" style="padding:9px 20px">📋 Copy IP</button><span id="state" style="color:var(--mut)">● 已停止</span></div>
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px"><canvas id="ch" width="400" height="120" style="width:100%;border:1px solid var(--line);border-radius:12px;background:#0004"></canvas><pre id="log" style="margin:0;height:120px;font-size:.72rem"></pre></div>
+  </div>
+ </div>
+</div>
+<style>.srv{padding:7px 10px;border-radius:9px;color:var(--mut);cursor:pointer;font-size:.85rem}.srv.on,.srv:hover{background:var(--a2);color:#fff}.mtab{padding:4px 10px;border-radius:8px;border:1px solid var(--line);cursor:pointer;color:var(--mut)}.mtab.on{background:var(--a);color:#000;font-weight:700}@media(max-width:700px){aside{display:none}}</style>
+</section>
+<section><h2 class="reveal">核心功能</h2><p class="sub reveal">一眼看懂 MC Server Manager 能做什麼。</p><div class="grid"><div class="card reveal"><div class="ic">🧩</div><h3>9 種核心</h3><p>Vanilla、Fabric、Quilt、Forge、NeoForge、Paper、Purpur、Spigot、Bukkit。</p></div><div class="card reveal"><div class="ic">🛰</div><h3>Tailscale 一鍵複製 IP</h3><p>偵測 Tailscale,優先複製可直連位址,免開 port forwarding。</p></div><div class="card reveal"><div class="ic">🛒</div><h3>內容瀏覽器</h3><p>同時搜尋 Modrinth + CurseForge,依版本與載入器過濾,自動放進正確資料夾。</p></div><div class="card reveal"><div class="ic">📥</div><h3>.mrpack 匯入</h3><p>解析 modrinth.index.json,套用 overrides 與 server-overrides。</p></div><div class="card reveal"><div class="ic">💾</div><h3>備份還原</h3><p>整個伺服器資料夾壓縮成 zip,一鍵還原。</p></div><div class="card reveal"><div class="ic">📈</div><h3>效能監控</h3><p>系統 CPU / 記憶體即時曲線。</p></div></div>
+<div class="cta" style="margin-top:34px"><a class="btn" href="features.html">查看全部功能 →</a></div></section>
+<section><div class="panel reveal" style="text-align:center;padding:60px 28px"><h2>準備好了嗎?</h2><p class="sub" style="margin:0 auto 24px">前往 GitHub 取得最新版本,或自行從原始碼建置。</p><div class="cta" style="justify-content:center"><a class="btn p" href="https://github.com/neil289506-commits/mcserver-manager" target="_blank" rel="noopener">前往 GitHub</a><a class="btn" href="guide.html">建置教學</a></div></div></section>
+<footer><div class="g">MC Server Manager</div><p>Minecraft 伺服器管理器 · 由 neil289506-commits 開發</p><p><a href="https://github.com/neil289506-commits/mcserver-manager" target="_blank" rel="noopener">原始碼</a> · <a href="https://github.com/neil289506-commits/mcserver-manager/releases" target="_blank" rel="noopener">Releases</a></p></footer>
+<script src="js/fx.js"></script><script src="js/demo.js"></script></body></html>

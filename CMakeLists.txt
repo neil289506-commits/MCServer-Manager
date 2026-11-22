@@ -108,6 +108,20 @@ set(I18N_SOURCES
 
 # ---------------------------------------------------------------------------
 # Utilities（工具函式庫） — 新增：嵌套 ZIP 解壓
+
+# ---------------------------------------------------------------------------
+# New Installation System（新安裝系統 - 基於 Prism Launcher）
+# Layer 1: Resource Model | Layer 2: Metadata Parsing
+# Layer 3: Dependency Resolution | Layer 4: Installation Manager
+# ---------------------------------------------------------------------------
+set(INSTALL_SYSTEM_SOURCES
+    src/install/MCServerManager_NewInstallSystem_Resource.h
+    src/install/MCServerManager_NewInstallSystem_Resource.cpp
+    src/install/MCServerManager_NewInstallSystem_ParseTask.h
+    src/install/MCServerManager_NewInstallSystem_ParseTask.cpp
+    src/install/MCServerManager_NewInstallSystem_DependencyResolver.h
+    src/install/MCServerManager_NewInstallSystem_DependencyResolver.cpp
+)
 # ---------------------------------------------------------------------------
 set(UTILS_SOURCES
     src/utils/NestedZipExtractor.h
@@ -173,6 +187,7 @@ add_executable(MCServerManager WIN32
     ${NETWORK_SOURCES}
     ${UI_SOURCES}
     ${I18N_SOURCES}
+    ${INSTALL_SYSTEM_SOURCES}
     ${UTILS_SOURCES}
     resources/resources.qrc
 )

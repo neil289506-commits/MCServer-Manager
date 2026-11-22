@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>使用 / 建置 · MC Server Manager</title><link rel="icon" href="assets/logo.svg"><link rel="stylesheet" href="css/style.css"></head>
+<body><canvas id="bg" data-mode="grid"></canvas><div class="vignette"></div><div class="glow"></div>
+<nav><a class="logo" href="index.html"><img src="assets/logo.svg" alt="">MC Server Manager</a><a class="l" href="index.html">首頁</a><a class="l" href="features.html">功能</a><a class="l on" href="guide.html">使用 / 建置</a><a class="gh" href="https://github.com/neil289506-commits/mcserver-manager" target="_blank" rel="noopener">GitHub ↗</a></nav>
+<section class="page-h"><span class="badge"><i></i>Guide</span><h1 style="font-size:clamp(2.2rem,5vw,4rem);margin-top:16px"><span class="g">使用</span>與建置</h1><p class="lead">從取得、操作到自行編譯。</p></section>
+<section style="padding-top:20px"><h2 class="reveal">使用流程</h2><div class="steps"><div class="step reveal"><h3>啟動並通過完整性檢查</h3><p>10 秒啟動畫面會驗證 OpenSSL、字型等檔案,缺少或被改動就拒絕啟動。</p></div><div class="step reveal"><h3>建立伺服器</h3><p>側邊欄 New Server → 選核心、版本、Java 路徑 → Create & Download。</p></div><div class="step reveal"><h3>管理與監控</h3><p>儀表板啟動 / 停止 / 暫停,主控台輸入指令,Properties 圖形化編輯。</p></div><div class="step reveal"><h3>安裝內容</h3><p>Mods / 資源包 / 資料包分頁搜尋下載,或匯入 .mrpack。</p></div><div class="step reveal"><h3>備份與分享</h3><p>定期備份,Copy IP 透過 Tailscale 邀請朋友加入。</p></div></div></section>
+<section><h2 class="reveal">自行建置</h2><div class="panel reveal"><p class="sub" style="margin-bottom:0">先 clone 專案:</p><pre>git clone https://github.com/neil289506-commits/mcserver-manager.git
+cd mcserver-manager</pre><pre>cmake -S . -B build
+cmake --build build --config Release
+# 需要 Qt 6、OpenSSL(RSA/ 目錄)</pre></div></section>
+<section><h2 class="reveal">常見問題</h2><details class="reveal"><summary>Spigot / Bukkit 為什麼要手動?</summary><p>Mojang 授權限制,無法提供預編譯 jar。Spigot 用 BuildTools 在本機編譯(需 git + 相容 JDK),Bukkit 需到 getbukkit.org 下載。</p></details><details class="reveal"><summary>Copy IP 給朋友為何連不上?</summary><p>若未安裝 Tailscale,只會複製區網 IP,需自行設定 port forwarding。</p></details><details class="reveal"><summary>為何不能關閉視窗?</summary><p>還有伺服器運行時會阻擋關閉,請先於儀表板停止。</p></details></section>
+<footer><div class="g">MC Server Manager</div><p>Minecraft 伺服器管理器 · 由 neil289506-commits 開發</p><p><a href="https://github.com/neil289506-commits/mcserver-manager" target="_blank" rel="noopener">原始碼</a> · <a href="https://github.com/neil289506-commits/mcserver-manager/releases" target="_blank" rel="noopener">Releases</a></p></footer>
+<script src="js/fx.js"></script></body></html>
